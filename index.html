@@ -69,8 +69,8 @@
       <!-- SECURE SUPABASE SIGN IN (MD / EMPLOYEE / CLIENT) -->
       <div id="panel-signin" class="p-6 space-y-4">
         <div>
-          <label for="login-email" class="block text-xs font-bold uppercase tracking-wide text-[#545454] mb-1">Email ID</label>
-          <input id="login-email" type="email" placeholder="you@inspiresolution.co.in" class="w-full rounded-xl border border-[#CCCCCC] px-3.5 py-2.5 text-sm">
+          <label for="login-email" class="block text-xs font-bold uppercase tracking-wide text-[#545454] mb-1">Username or Email ID</label>
+          <input id="login-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter username or email" class="w-full rounded-xl border border-[#CCCCCC] px-3.5 py-2.5 text-sm">
         </div>
         <div>
           <label for="login-pass" class="block text-xs font-bold uppercase tracking-wide text-[#545454] mb-1">Password</label>
@@ -286,10 +286,14 @@
     }
 
     async function doLogin() {
-      const email = document.getElementById('login-email').value.trim();
+      const raw = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-pass').value;
       const err = document.getElementById('login-error');
       err.classList.add('hidden');
+      if (!raw || !password) { err.textContent = 'Enter your username (or email) and password.'; err.classList.remove('hidden'); return; }
+      const email = raw.includes('@')
+        ? raw.toLowerCase()
+        : `${raw.toLowerCase().replace(/[^a-z0-9._-]/g, '')}@portal.inspiresolution.co.in`;
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) { err.textContent = error.message; err.classList.remove('hidden'); return; }
       await enterApp(data.user);
