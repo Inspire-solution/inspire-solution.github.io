@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -338,6 +339,7 @@
       { id: 'dashboard', label: 'Home & Punch', icon: 'home' },
       { id: 'work', label: 'My Clients', icon: 'package-check' },
       { id: 'tasks', label: 'My Tasks', icon: 'check-square' },
+      { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'queries', label: 'Assigned Queries', icon: 'message-square-warning' },
       { id: 'files', label: 'Upload Docs', icon: 'upload-cloud' },
       { id: 'ai', label: 'AI Sales Co-Pilot', icon: 'sparkles' },
@@ -709,6 +711,430 @@
       });
     }
 
+    function fmtPDFMoney(n, cur) {
+      const val = Math.round(Number(n) || 0);
+      return cur === 'USD' ? ('USD ' + val.toLocaleString('en-US')) : ('INR ' + val.toLocaleString('en-IN'));
+    }
+
+    function getServiceHighlights(srv) {
+      const txt = ((srv.id || '') + ' ' + (srv.name || '')).toLowerCase();
+      if (txt.includes('proposal')) return [
+        'Structured research gap, problem statement, objectives, and methodology tailored to your university format.',
+        'Proper academic referencing and plagiarism-checked draft ready for guide/committee review.'
+      ];
+      if (txt.includes('admission')) return [
+        'End-to-end PhD admission guidance covering topic alignment, proposal readiness, and documentation checklist.',
+        'Coordinated support aligned with your target university requirements and submission schedule.'
+      ];
+      if (txt.includes('ieee')) return [
+        'Flagship technical manuscript preparation aligned with IEEE Transactions depth, rigor, and formatting.',
+        'Structured methodology, experimental/result presentation, and peer-review readiness support.'
+      ];
+      if (txt.includes('sci')) return [
+        'In-depth manuscript structuring and technical writing aligned with SCI / SCIE journal expectations.',
+        'Journal scope matching, formatting compliance, and guided revision support through review cycles.'
+      ];
+      if (txt.includes('scopus')) return [
+        'Complete Scopus-aligned research paper support from structure and references to submission formatting.',
+        'Target journal suitability check to help avoid predatory or non-indexed venues.'
+      ];
+      if (txt.includes('thesis')) return [
+        'Complete 100–120 page thesis drafting, chapter flow, tables/figures formatting, and bibliography alignment.',
+        'Structured milestone reviews so you can share progress with your supervisor at every stage.'
+      ];
+      if (txt.includes('implementation')) return [
+        'Working implementation/code execution aligned with your research methodology and evaluation metrics.',
+        'Clean documentation, plots/outputs, and result tables ready to include in your paper or thesis.'
+      ];
+      if (txt.includes('plagiarism') || txt.includes('humanization')) return [
+        'Detailed similarity / AI-content audit with section-wise improvement and academic rewriting.',
+        'Preserves your original technical meaning while improving clarity and natural scholarly tone.'
+      ];
+      if (txt.includes('literature')) return [
+        'Organized literature comparison matrix covering key recent studies, methods, gaps, and citations.',
+        'Saves weeks of manual sorting and speeds up your Chapter 2 / Related Work writing.'
+      ];
+      if (txt.includes('reviewer') || txt.includes('defense')) return [
+        'Point-by-point professional reviewer response drafting aligned with editorial comments.',
+        'Clear justification structure to strengthen your revised manuscript and defense confidence.'
+      ];
+      if (txt.includes('viva')) return [
+        'Clean, presentation-ready Viva PPT deck summarizing problem, methodology, results, and contributions.',
+        'Mock Q&A preparation covering common examiner questions so you present confidently.'
+      ];
+      if (txt.includes('journal match')) return [
+        'Curated journal shortlist checked for active indexing status, scope fit, and predatory risk signals.',
+        'Helps protect your research before you spend months waiting on an unsuitable journal.'
+      ];
+      if (txt.includes('topic') || txt.includes('gap')) return [
+        '3 focused, researchable topic directions built around clear gaps in recent literature.',
+        'Includes concise problem framing so you can get quick approval from your guide.'
+      ];
+      return [
+        'Dedicated expert academic assistance tailored to your research area and target guidelines.',
+        'Transparent milestone tracking and regular progress updates via the official scholar portal.'
+      ];
+    }
+
+    function buildClientMessages(d, tone = 'professional') {
+      const { srv, clientName, university, subject, impact, currency, validDays, remarks } = d;
+      const amt = currency === 'USD' ? Number(srv.usd || 0) : Number(srv.inr || 0);
+      const fmt = n => currency === 'USD' ? `$${Math.round(n).toLocaleString('en-US')}` : fmtINR(Math.round(n));
+      const m1 = Math.round(amt * 0.30), m2 = Math.round(amt * 0.40), m3 = amt - m1 - m2;
+      const validDate = new Date(Date.now() + (Number(validDays) || 7) * 86400000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      const who = clientName || 'Sir/Madam';
+      const empName = profile.full_name || 'Inspire Solution Team';
+      const empRole = (profile.designation || 'Academic Consultant') + (profile.login_code ? ` (${profile.login_code})` : '');
+      const highlights = getServiceHighlights(srv);
+      const contextBits = [];
+      if (university) contextBits.push(`University / Institution: ${university}`);
+      if (subject) contextBits.push(`Research Area: ${subject}`);
+      if (impact) contextBits.push(`Target Tier / Indexing: ${impact}`);
+
+      const escNoteEmail = srv.escalate
+        ? `\nNote on Timeline: As this is a fast-track / flagship service, final slot availability and exact schedule will be confirmed by our Managing Director prior to onboarding.`
+        : `\nNote: Publication and review timelines depend on editorial/peer-review cycles; we follow ethical academic standards and keep you updated at every stage.`;
+
+      const escNoteWA = srv.escalate
+        ? `\n⚠️ _Fast-track/flagship slot: exact schedule will be confirmed by MD before start._`
+        : '';
+
+      const emailSubject = tone === 'followup'
+        ? `Quick Follow-Up: ${srv.name} Quotation (${srv.id}) | Inspire Solution`
+        : `Official Quotation & Plan: ${srv.name} (${srv.id})${subject ? ' – ' + subject : ''} | Inspire Solution`;
+
+      let greeting = `Dear ${who},`;
+      let opener = `Thank you for connecting with Inspire Solution. Based on your requirement${subject ? ` in ${subject}` : ''}, please find below our official quotation and milestone plan for ${srv.name}.`;
+      let closing = `Please reply to this email or message us once you would like to proceed, and we will share your official onboarding steps and scholar portal access. Happy to clarify any questions or schedule a quick call.`;
+
+      if (tone === 'friendly') {
+        greeting = `Hello ${who},`;
+        opener = `Hope you're doing well! It was great discussing your PhD requirement${subject ? ` in ${subject}` : ''}. Here's the clear quote and step-by-step plan we put together for you.`;
+        closing = `Whenever you're ready to get started—or if you'd like us to adjust anything to match your university timeline—just reply here and I'll be happy to help right away!`;
+      } else if (tone === 'followup') {
+        greeting = `Dear ${who},`;
+        opener = `Just checking in regarding the ${srv.name} plan we discussed${subject ? ` for ${subject}` : ''}. Sharing a quick summary of the live official fee and milestones below for your easy reference.`;
+        closing = `Let me know if you have any questions on the timeline, scope, or next steps—happy to assist whenever convenient for you.`;
+      }
+
+      const emailLines = [
+        greeting,
+        '',
+        opener,
+        '',
+        ...(contextBits.length ? ['YOUR REQUIREMENT SUMMARY', ...contextBits.map(x => `• ${x}`), ''] : []),
+        'OFFICIAL SERVICE & FEE DETAILS',
+        `• Service: ${srv.name} (${srv.id})`,
+        `• Official Fee: ${fmt(amt)} (${currency})`,
+        `• Estimated Timeline: ${srv.est_time}`,
+        `• Quote Valid Until: ${validDate}`,
+        '',
+        'KEY HIGHLIGHTS INCLUDED',
+        ...highlights.map(h => `• ${h}`),
+        ...(remarks ? [`• Note: ${remarks}`] : []),
+        '',
+        'STANDARD 30 / 40 / 30 PAYMENT MILESTONES',
+        `• Stage 1 (30% Advance): ${fmt(m1)} — Initiates onboarding & opens your official Work ID`,
+        `• Stage 2 (40% Mid-Milestone): ${fmt(m2)} — After verified draft, code, or R&D progress`,
+        `• Stage 3 (30% Final): ${fmt(m3)} — Before final submission / complete handover`,
+        escNoteEmail,
+        '',
+        'All payments are made exclusively to official Inspire Solution company accounts, with receipt verification through the scholar portal.',
+        '',
+        closing,
+        '',
+        'Warm regards,',
+        empName,
+        empRole,
+        'Inspire Solution',
+        'https://inspirephdsolutions.com'
+      ];
+
+      const waLines = [
+        tone === 'followup' ? `Hello *${who}*, just following up on your *${srv.name}* plan with *Inspire Solution*! 😊` : `Hello *${who}*! Thank you for contacting *Inspire Solution*.`,
+        '',
+        `Here is your official quote based on your requirement${subject ? ` (*${subject}*)` : ''}:`,
+        ...(university ? [`🏫 *University:* ${university}`] : []),
+        ...(impact ? [`🎯 *Target:* ${impact}`] : []),
+        '',
+        `📌 *Service:* ${srv.name} (${srv.id})`,
+        `💰 *Official Fee:* *${fmt(amt)}* (${currency})`,
+        `⏱️ *Est. Timeline:* ${srv.est_time}`,
+        `📅 *Valid Until:* ${validDate}`,
+        '',
+        `*What's Included:*`,
+        ...highlights.map(h => `• ${h}`),
+        ...(remarks ? [`• _${remarks}_`] : []),
+        '',
+        `*Payment Schedule (30 / 40 / 30):*`,
+        `1️⃣ 30% Advance: *${fmt(m1)}* (starts Work ID)`,
+        `2️⃣ 40% Mid-Milestone: *${fmt(m2)}* (after progress)`,
+        `3️⃣ 30% Final: *${fmt(m3)}* (before final handover)`,
+        escNoteWA,
+        '',
+        tone === 'friendly' ? `Feel free to reply here anytime if you have questions or want to get started! 🙏` : `Reply here when you're ready to proceed or if you'd like to discuss any details.`,
+        '',
+        `— *${empName}*, ${empRole}`,
+        `🌐 inspirephdsolutions.com`
+      ].filter(line => line !== null);
+
+      return {
+        subject: emailSubject,
+        emailBody: emailLines.join('\n').replace(/\n{3,}/g, '\n\n'),
+        whatsappBody: waLines.join('\n').replace(/\n{3,}/g, '\n\n')
+      };
+    }
+
+    async function copyToClipboard(text, label) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        toast(`Copied ${label}!`);
+      } catch (e) {
+        toast(`Could not copy ${label} — select text manually.`, true);
+      }
+    }
+
+    function generateQuotePDF({ srv, clientName, university, subject, impact, currency, validDays, remarks }) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        toast('PDF engine still loading — please try again in 2 seconds.', true);
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const W = 210, H = 297, M = 16;
+
+      const amt = currency === 'USD' ? Number(srv.usd || 0) : Number(srv.inr || 0);
+      const m1 = Math.round(amt * 0.30);
+      const m2 = Math.round(amt * 0.40);
+      const m3 = amt - m1 - m2;
+
+      const now = new Date();
+      const validDate = new Date(now.getTime() + (Number(validDays) || 7) * 86400000);
+      const fmtD = d => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      const qNum = 'IS-Q-' + now.toISOString().slice(0,10).replace(/-/g,'') + '-' + String(Math.floor(100 + Math.random()*900));
+
+      doc.setFillColor(0, 0, 0);
+      doc.rect(0, 0, W, 38, 'F');
+      doc.setFillColor(212, 175, 55);
+      doc.rect(0, 38, W, 1.8, 'F');
+
+      try {
+        if (typeof LOGO_GOLD_URI === 'string' && LOGO_GOLD_URI.startsWith('data:image')) {
+          doc.addImage(LOGO_GOLD_URI, 'PNG', M, 8, 52, 22);
+        }
+      } catch (e) {}
+
+      doc.setTextColor(212, 175, 55);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('OFFICIAL QUOTATION', W - M, 15, { align: 'right' });
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('Ref: ' + qNum, W - M, 21.5, { align: 'right' });
+      doc.text('Date: ' + fmtD(now), W - M, 26.5, { align: 'right' });
+      doc.text('Valid Until: ' + fmtD(validDate), W - M, 31.5, { align: 'right' });
+
+      let y = 48;
+      doc.setFillColor(246, 246, 246);
+      doc.setDrawColor(226, 226, 226);
+      doc.roundedRect(M, y, 92, 32, 2.5, 2.5, 'FD');
+      doc.roundedRect(M + 96, y, 82, 32, 2.5, 2.5, 'FD');
+
+      doc.setTextColor(120, 120, 120);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.text('PREPARED FOR', M + 5, y + 7);
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(10.5);
+      doc.text(clientName || 'Prospective Scholar', M + 5, y + 14);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(70, 70, 70);
+      const uniLines = doc.splitTextToSize(university || 'Institution: To be confirmed', 82);
+      doc.text(uniLines.slice(0, 1), M + 5, y + 20);
+      const subText = [subject, impact].filter(Boolean).join(' | ');
+      if (subText) {
+        const subLines = doc.splitTextToSize(subText, 82);
+        doc.text(subLines.slice(0, 1), M + 5, y + 26);
+      }
+
+      doc.setTextColor(120, 120, 120);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.text('PREPARED BY', M + 101, y + 7);
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(10);
+      doc.text(String(profile.full_name || 'Inspire Solution Team'), M + 101, y + 14);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(70, 70, 70);
+      doc.text(String(profile.designation || 'Academic Consultant') + (profile.login_code ? ' (' + profile.login_code + ')' : ''), M + 101, y + 20);
+      doc.text('inspirephdsolutions.com', M + 101, y + 26);
+
+      y += 42;
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.text('1. Service & Official Fee Breakdown', M, y);
+
+      y += 4.5;
+      doc.setFillColor(0, 0, 0);
+      doc.rect(M, y, W - 2*M, 9, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      doc.text('ID', M + 3, y + 6);
+      doc.text('SERVICE DESCRIPTION', M + 18, y + 6);
+      doc.text('EST. TIMELINE', M + 108, y + 6);
+      doc.text('OFFICIAL FEE', W - M - 3, y + 6, { align: 'right' });
+
+      y += 9;
+      const srvLines = doc.splitTextToSize(srv.name || '', 84);
+      const timeLines = doc.splitTextToSize(String(srv.est_time || 'TBD'), 35);
+      const rowH = Math.max(14, Math.max(srvLines.length, timeLines.length) * 5 + 6);
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(226, 226, 226);
+      doc.rect(M, y, W - 2*M, rowH, 'FD');
+
+      doc.setTextColor(84, 84, 84);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text(String(srv.id), M + 3, y + 7.5);
+      doc.setTextColor(0, 0, 0);
+      doc.text(srvLines, M + 18, y + 7.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(70, 70, 70);
+      doc.text(timeLines, M + 108, y + 7.5);
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.text(fmtPDFMoney(amt, currency), W - M - 3, y + 7.5, { align: 'right' });
+
+      y += rowH;
+      doc.setFillColor(246, 246, 246);
+      doc.rect(M, y, W - 2*M, 10, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.2);
+      doc.setTextColor(0, 0, 0);
+      doc.text('TOTAL QUOTED AMOUNT (' + currency + ')', M + 4, y + 6.7);
+      doc.text(fmtPDFMoney(amt, currency), W - M - 3, y + 6.7, { align: 'right' });
+
+      y += 16;
+      if (srv.escalate) {
+        doc.setFillColor(255, 240, 238);
+        doc.setDrawColor(245, 181, 172);
+        doc.roundedRect(M, y, W - 2*M, 13, 2, 2, 'FD');
+        doc.setTextColor(225, 25, 0);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.text('MD CONFIRMATION REQUIRED:', M + 4, y + 5.5);
+        doc.setFont('helvetica', 'normal');
+        doc.text('This is a fast-track / flagship service. Final timelines and slot availability must be confirmed by the Managing Director before onboarding.', M + 4, y + 10, { maxWidth: W - 2*M - 8 });
+        y += 19;
+      }
+
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.text('2. Standard 30 / 40 / 30 Payment Schedule', M, y);
+      y += 5;
+
+      const stages = [
+        ['Stage 1 (30% Advance)', 'Starts onboarding & generates official Work ID', fmtPDFMoney(m1, currency)],
+        ['Stage 2 (40% Mid-Milestone)', 'Payable after verified draft, code, or R&D progress', fmtPDFMoney(m2, currency)],
+        ['Stage 3 (30% Final)', 'Payable prior to final submission / complete handover', fmtPDFMoney(m3, currency)]
+      ];
+      const colW = (W - 2*M - 8) / 3;
+      stages.forEach((st, i) => {
+        const x = M + i * (colW + 4);
+        doc.setFillColor(255, 255, 255);
+        doc.setDrawColor(212, 175, 55);
+        doc.roundedRect(x, y, colW, 24, 2, 2, 'FD');
+        doc.setTextColor(120, 120, 120);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text(st[0], x + 3.5, y + 6.5);
+        doc.setTextColor(0, 0, 0);
+        doc.setFontSize(10.5);
+        doc.text(st[2], x + 3.5, y + 13.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.8);
+        doc.setTextColor(84, 84, 84);
+        doc.text(doc.splitTextToSize(st[1], colW - 7), x + 3.5, y + 18.2);
+      });
+
+      y += 32;
+
+      if (remarks && remarks.trim()) {
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('3. Specific Notes / Remarks', M, y);
+        y += 4.5;
+        const rLines = doc.splitTextToSize(remarks.trim(), W - 2*M - 8);
+        const rH = Math.max(12, rLines.length * 4.5 + 6);
+        doc.setFillColor(246, 246, 246);
+        doc.setDrawColor(226, 226, 226);
+        doc.roundedRect(M, y, W - 2*M, rH, 2, 2, 'FD');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.3);
+        doc.setTextColor(40, 40, 40);
+        doc.text(rLines, M + 4, y + 5.8);
+        y += rH + 8;
+      }
+
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text((remarks && remarks.trim() ? '4.' : '3.') + ' Important Terms & Conditions', M, y);
+      y += 5;
+      const terms = [
+        'Official prices reflect live Inspire Solution portal rates as of the quote date and remain valid until the expiry date shown above.',
+        'All payments must be made only to official Inspire Solution company bank accounts shared via the portal after onboarding.',
+        'Payment verification requires uploading the receipt / Transaction ID in the scholar portal and official approval by management.',
+        'Journal publication timelines depend on peer-review cycles and editorial decisions; Inspire Solution follows ethical research standards.',
+        'This document is a formal service quotation and not a tax invoice. Discounts require written Managing Director approval.'
+      ];
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(70, 70, 70);
+      terms.forEach(t => {
+        const lines = doc.splitTextToSize('• ' + t, W - 2*M - 2);
+        doc.text(lines, M + 1, y);
+        y += lines.length * 4.2 + 1.5;
+      });
+
+      const fy = H - 22;
+      doc.setDrawColor(226, 226, 226);
+      doc.line(M, fy, W - M, fy);
+      doc.setTextColor(84, 84, 84);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.text('© 2013–2026 Inspire Solution  ·  Official Portal: inspire-solution.github.io  ·  Web: inspirephdsolutions.com', W / 2, fy + 6.5, { align: 'center' });
+      doc.setTextColor(150, 150, 150);
+      doc.setFontSize(7);
+      doc.text('Generated by ' + String(profile.full_name || 'Staff') + ' (' + String(profile.login_code || profile.role) + ')  ·  Ref ' + qNum, W / 2, fy + 11.5, { align: 'center' });
+
+      const safeClient = (clientName || 'Client').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || 'Client';
+      const safeSrv = String(srv.id || 'SRV').replace(/[^a-zA-Z0-9-]+/g, '_');
+      const fileName = `Inspire_Quote_${safeSrv}_${safeClient}.pdf`;
+      doc.save(fileName);
+      toast(`Downloaded ${fileName}`);
+    }
+
     function renderServices(el) {
       const isAdm = profile.role === 'admin';
       el.innerHTML = `<div class="space-y-4 text-xs">
@@ -725,12 +1151,214 @@
             <button id="sv-save" class="bg-black text-white font-bold px-4 py-2 rounded-lg">Save Service Live</button>
           </div>
         </div>` : ''}
+
+        <div id="qt-card" class="bg-white rounded-2xl border-2 border-black p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-sm flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-[#D4AF37]"></span> Generate Quote PDF + Auto Email &amp; WhatsApp</h3>
+              <p class="text-[11px] text-[#545454]">Uses live portal rates, auto-analyzes service details, and writes copy-paste messages instantly.</p>
+            </div>
+            <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black text-[#D4AF37]">PDF + Mail + WA</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Scholar / Client Name *</label>
+              <input id="qt-client" placeholder="e.g. Dr. Ananya Nair" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">University / Institution</label>
+              <input id="qt-uni" placeholder="e.g. Anna University, Chennai" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Select Service *</label>
+              <select id="qt-service" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2 bg-white">
+                ${CACHE.services.map(s => `<option value="${esc(s.id)}">${esc(s.id)} · ${esc(s.name)} — ${fmtINR(s.inr)} / $${s.usd}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Currency</label>
+                <select id="qt-currency" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2 bg-white">
+                  <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Valid Days</label>
+                <input id="qt-valid" type="number" min="1" max="30" value="7" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2 font-mono">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Subject / Research Area</label>
+              <input id="qt-subject" placeholder="e.g. Computer Science & AI" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Target Indexing / Tier</label>
+              <input id="qt-impact" placeholder="e.g. Scopus Q1 / SCI / IEEE" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Optional Remarks / Client Requirement</label>
+              <input id="qt-remarks" placeholder="e.g. Urgent submission before June; needs formatting check." class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Message Tone</label>
+              <select id="qt-tone" class="w-full border border-[#E2E2E2] rounded-lg px-3 py-2 bg-white">
+                <option value="professional">Professional</option>
+                <option value="friendly">Warm &amp; Friendly</option>
+                <option value="followup">Short Follow-Up</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="qt-preview-btn" class="border-2 border-black bg-white text-black font-bold px-4 py-2.5 rounded-xl hover:bg-[#F6F6F6] transition">Generate Quote &amp; Messages</button>
+            <button id="qt-pdf-btn" class="bg-black text-white font-bold px-4 py-2.5 rounded-xl hover:opacity-90 transition flex items-center gap-1.5"><span>↓</span> Download Quote PDF</button>
+          </div>
+          <div id="qt-preview" class="hidden bg-[#F6F6F6] border border-[#E2E2E2] rounded-xl p-3.5 space-y-3"></div>
+        </div>
+
         <div class="bg-white rounded-2xl border border-[#E2E2E2] overflow-hidden">
-          <div class="p-4 border-b border-[#E2E2E2] font-extrabold text-sm">Live Services &amp; Rates (Synced to Public Quote)</div>
-          <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-[#F6F6F6]"><tr><th class="p-3">ID</th><th class="p-3">Service</th><th class="p-3">INR</th><th class="p-3">USD</th><th class="p-3">Timeline</th>${isAdm ? '<th class="p-3"></th>' : ''}</tr></thead>
-            <tbody class="divide-y divide-[#EEEEEE]">${CACHE.services.map(s => `<tr><td class="p-3 font-mono text-[#545454]">${esc(s.id)}</td><td class="p-3 font-bold">${esc(s.name)}</td><td class="p-3 font-mono">${fmtINR(s.inr)}</td><td class="p-3 font-mono">$${s.usd}</td><td class="p-3 text-[#545454]">${esc(s.est_time)}</td>${isAdm ? `<td class="p-3"><button data-ed-sv="${esc(s.id)}" class="ed-sv underline font-bold">Edit</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+          <div class="p-4 border-b border-[#E2E2E2] flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-sm">Live Services &amp; Rates (Synced to Public Quote)</span>
+            ${isAdm ? '' : '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#F6F6F6] border border-[#E2E2E2] text-[#545454]">View Only · Contact MD for custom quotes</span>'}
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-[#F6F6F6]"><tr><th class="p-3">ID</th><th class="p-3">Service</th><th class="p-3">INR</th><th class="p-3">USD</th><th class="p-3">Timeline</th><th class="p-3">Action</th></tr></thead>
+            <tbody class="divide-y divide-[#EEEEEE]">${CACHE.services.map(s => `<tr>
+              <td class="p-3 font-mono text-[#545454]">${esc(s.id)}</td>
+              <td class="p-3 font-bold">${esc(s.name)} ${s.escalate ? '<span class="sig-red text-[9px] font-bold px-1.5 py-0.5 rounded-full ml-1">ESCALATE</span>' : ''}</td>
+              <td class="p-3 font-mono">${fmtINR(s.inr)}</td>
+              <td class="p-3 font-mono">$${s.usd}</td>
+              <td class="p-3 text-[#545454]">${esc(s.est_time)}</td>
+              <td class="p-3 whitespace-nowrap space-x-2">
+                <button data-qt-sv="${esc(s.id)}" class="qt-sv bg-black text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Quote</button>
+                ${isAdm ? `<button data-ed-sv="${esc(s.id)}" class="ed-sv underline font-bold text-[11px]">Edit</button>` : ''}
+              </td>
+            </tr>`).join('')}</tbody></table></div>
         </div>
       </div>`;
+
+      let msgChannel = 'email';
+
+      const getQuoteInput = () => {
+        const sid = document.getElementById('qt-service').value;
+        const srv = CACHE.services.find(x => x.id === sid);
+        return {
+          srv,
+          clientName: document.getElementById('qt-client').value.trim(),
+          university: document.getElementById('qt-uni').value.trim(),
+          subject: document.getElementById('qt-subject').value.trim(),
+          impact: document.getElementById('qt-impact').value.trim(),
+          currency: document.getElementById('qt-currency').value,
+          validDays: Number(document.getElementById('qt-valid').value) || 7,
+          remarks: document.getElementById('qt-remarks').value.trim(),
+          tone: document.getElementById('qt-tone').value
+        };
+      };
+
+      const renderPreview = () => {
+        const d = getQuoteInput();
+        const box = document.getElementById('qt-preview');
+        if (!d.srv) { box.classList.add('hidden'); return; }
+        const amt = d.currency === 'USD' ? Number(d.srv.usd || 0) : Number(d.srv.inr || 0);
+        const fmt = n => d.currency === 'USD' ? `$${Math.round(n).toLocaleString('en-US')}` : fmtINR(Math.round(n));
+        const m1 = Math.round(amt * 0.30), m2 = Math.round(amt * 0.40), m3 = amt - m1 - m2;
+        const msgs = buildClientMessages(d, d.tone);
+        const waHref = 'https://wa.me/?text=' + encodeURIComponent(msgs.whatsappBody);
+
+        box.innerHTML = `<div class="flex flex-wrap justify-between items-start gap-2">
+          <div>
+            <div class="text-[10px] font-bold uppercase text-[#545454]">Preview · Valid ~${d.validDays} days (from today)</div>
+            <div class="font-extrabold text-sm mt-0.5">${esc(d.srv.id)} · ${esc(d.srv.name)}</div>
+            <div class="text-[11px] text-[#545454]">For: <strong>${esc(d.clientName || 'Prospective Scholar')}</strong>${d.university ? ' · ' + esc(d.university) : ''}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-[#545454]">OFFICIAL RATE</div>
+            <div class="text-lg font-extrabold font-mono">${fmt(amt)}</div>
+            <div class="text-[10px] text-[#545454]">Timeline: ${esc(d.srv.est_time)}</div>
+          </div>
+        </div>
+        ${d.srv.escalate ? '<div class="sig-red rounded-lg px-2.5 py-1.5 text-[11px] font-bold">Fast-Track / Flagship: Final timeline must be confirmed by MD before start.</div>' : ''}
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-white rounded-lg border border-[#E2E2E2] p-2"><div class="text-[10px] text-[#545454] font-bold">30% Advance</div><div class="font-extrabold font-mono text-xs mt-0.5">${fmt(m1)}</div></div>
+          <div class="bg-white rounded-lg border border-[#E2E2E2] p-2"><div class="text-[10px] text-[#545454] font-bold">40% Mid</div><div class="font-extrabold font-mono text-xs mt-0.5">${fmt(m2)}</div></div>
+          <div class="bg-white rounded-lg border border-[#E2E2E2] p-2"><div class="text-[10px] text-[#545454] font-bold">30% Final</div><div class="font-extrabold font-mono text-xs mt-0.5">${fmt(m3)}</div></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-[#E2E2E2] p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-xs">Auto-Written Client Message</span>
+            <div class="inline-flex bg-[#F6F6F6] p-0.5 rounded-full border border-[#E2E2E2]">
+              <button type="button" id="msg-tab-email" class="px-3 py-1 rounded-full text-[11px] font-bold transition ${msgChannel === 'email' ? 'bg-black text-white' : 'text-[#545454]'}">Email</button>
+              <button type="button" id="msg-tab-wa" class="px-3 py-1 rounded-full text-[11px] font-bold transition ${msgChannel === 'wa' ? 'bg-[#05944F] text-white' : 'text-[#545454]'}">WhatsApp</button>
+            </div>
+          </div>
+          ${msgChannel === 'email' ? `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[10px] font-bold uppercase text-[#545454]">Email Subject</label>
+                <button type="button" id="copy-subj-btn" class="text-[10px] font-bold underline">Copy Subject</button>
+              </div>
+              <input id="qt-msg-subj" readonly value="${esc(msgs.subject)}" class="w-full bg-[#F6F6F6] border border-[#E2E2E2] rounded-lg px-2.5 py-1.5 text-[11px] font-bold">
+            </div>
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold uppercase text-[#545454]">Email Body (Editable before copying)</label>
+              <textarea id="qt-msg-body" rows="10" class="w-full bg-[#F6F6F6] border border-[#E2E2E2] rounded-lg p-2.5 text-[11px] leading-relaxed font-sans">${esc(msgs.emailBody)}</textarea>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="copy-body-btn" class="bg-black text-white text-[11px] font-bold px-3.5 py-2 rounded-lg">Copy Email Body</button>
+              <button type="button" id="copy-all-email-btn" class="border border-black bg-white text-black text-[11px] font-bold px-3.5 py-2 rounded-lg">Copy Subject + Body</button>
+            </div>
+          ` : `
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold uppercase text-[#545454]">WhatsApp Message (Editable before sending)</label>
+              <textarea id="qt-msg-body" rows="10" class="w-full bg-[#F6F6F6] border border-[#E2E2E2] rounded-lg p-2.5 text-[11px] leading-relaxed font-sans">${esc(msgs.whatsappBody)}</textarea>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="copy-body-btn" class="bg-black text-white text-[11px] font-bold px-3.5 py-2 rounded-lg">Copy WhatsApp Text</button>
+              <a id="open-wa-link" href="${esc(waHref)}" target="_blank" rel="noopener" class="bg-[#05944F] text-white text-[11px] font-bold px-3.5 py-2 rounded-lg inline-flex items-center">Open in WhatsApp ↗</a>
+            </div>
+          `}
+        </div>`;
+        box.classList.remove('hidden');
+
+        box.querySelector('#msg-tab-email').addEventListener('click', () => { msgChannel = 'email'; renderPreview(); });
+        box.querySelector('#msg-tab-wa').addEventListener('click', () => { msgChannel = 'wa'; renderPreview(); });
+
+        if (msgChannel === 'email') {
+          box.querySelector('#copy-subj-btn').addEventListener('click', () => copyToClipboard(box.querySelector('#qt-msg-subj').value, 'Email Subject'));
+          box.querySelector('#copy-body-btn').addEventListener('click', () => copyToClipboard(box.querySelector('#qt-msg-body').value, 'Email Body'));
+          box.querySelector('#copy-all-email-btn').addEventListener('click', () => {
+            const full = 'Subject: ' + box.querySelector('#qt-msg-subj').value + '\n\n' + box.querySelector('#qt-msg-body').value;
+            copyToClipboard(full, 'Subject + Email');
+          });
+        } else {
+          const ta = box.querySelector('#qt-msg-body');
+          const waLink = box.querySelector('#open-wa-link');
+          ta.addEventListener('input', () => { waLink.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); });
+          box.querySelector('#copy-body-btn').addEventListener('click', () => copyToClipboard(ta.value, 'WhatsApp Message'));
+        }
+      };
+
+      document.getElementById('qt-preview-btn').addEventListener('click', renderPreview);
+      ['qt-service', 'qt-currency', 'qt-tone'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          if (!document.getElementById('qt-preview').classList.contains('hidden')) renderPreview();
+        });
+      });
+      document.getElementById('qt-pdf-btn').addEventListener('click', () => {
+        const d = getQuoteInput();
+        if (!d.srv) return toast('Please select a service first.', true);
+        if (!d.clientName) return toast('Please enter Scholar / Client Name first.', true);
+        generateQuotePDF(d);
+      });
+      el.querySelectorAll('.qt-sv').forEach(b => b.addEventListener('click', () => {
+        document.getElementById('qt-service').value = b.dataset.qtSv;
+        renderPreview();
+        document.getElementById('qt-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById('qt-client').focus();
+      }));
+
       if (!isAdm) return;
       el.querySelectorAll('.ed-sv').forEach(b => b.addEventListener('click', () => {
         const s = CACHE.services.find(x => x.id === b.dataset.edSv);
@@ -761,7 +1389,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v5-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v8-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. EMP01)" class="border rounded-lg px-3 py-2 uppercase">
