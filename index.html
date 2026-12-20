@@ -665,6 +665,7 @@
           <input id="tk-title" placeholder="New Task Title" class="flex-1 min-w-[180px] border rounded-lg px-3 py-2">
           <select id="tk-emp" class="border rounded-lg px-3 py-2 bg-white">${emps.map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join('')}</select>
           <button id="tk-add" class="bg-black text-white font-bold px-4 py-2 rounded-lg">Assign Task</button>
+          <button id="tk-seed-7" class="bg-[#D4AF37] text-black font-bold px-4 py-2 rounded-lg">Seed 7-Day BDA Tasks</button>
         </div>` : ''}
         ${CACHE.tasks.map(t => `<div class="bg-white border border-[#E2E2E2] rounded-2xl p-4 flex justify-between items-center">
           <div><strong class="text-sm">${esc(t.title)}</strong><div class="text-[11px] text-[#545454]">Assigned: ${esc(pName(t.assigned_to))}</div></div>
@@ -679,44 +680,245 @@
         if (error) return toast(error.message, true);
         await loadRoleData(); renderShell(); toast('Task assigned!');
       });
+      const ts = document.getElementById('tk-seed-7');
+      if (ts) ts.addEventListener('click', async () => {
+        if (!emps.length) return toast('Create employees (EMP01–EMP03) in Staff & Attendance first.', true);
+        const days = [
+          ['Day 1: Basics & Typing', '2026-12-21', 'High', 'Complete typing speed (WPM) & accuracy test.'],
+          ['Day 2: Rates & Quiz',    '2026-12-22', 'High', 'Study official PhD service rates and complete the Day 2 quiz.'],
+          ['Day 3: Sheet Test',      '2026-12-23', 'Medium', 'Complete the spreadsheet / CRM entry test.'],
+          ['Day 4: Quote & Pay',     '2026-12-24', 'Medium', 'Complete quotation builder & payment verification test.'],
+          ['Day 5: Mock Call',       '2026-12-25', 'High', 'Run simulated scholar call (SCIE/Scopus quotation & 30/40/30 milestones).'],
+          ['Day 6: Docs & Mentor',   '2026-12-26', 'Medium', 'Review required onboarding documents and complete mentoring check-in.'],
+          ['Day 7: Q&A & Final',     '2026-12-27', 'High', 'Complete Q&A and final journey summary with MD.']
+        ];
+        const rows = [];
+        for (const emp of emps) {
+          for (const [title, due_date, priority, notes] of days) {
+            if (!CACHE.tasks.some(x => x.assigned_to === emp.id && x.title === title)) {
+              rows.push({ title, project_name: '7-Day BDA Training', assigned_to: emp.id, due_date, priority, status: 'Pending', notes });
+            }
+          }
+        }
+        if (!rows.length) return toast('All 7-day BDA tasks are already assigned.');
+        const { error } = await sb.from('tasks').insert(rows);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast(`Assigned ${rows.length} training tasks!`);
+      });
     }
 
     function renderServices(el) {
-      el.innerHTML = `<div class="bg-white rounded-2xl border border-[#E2E2E2] overflow-hidden text-xs">
-        <div class="p-4 border-b border-[#E2E2E2] font-extrabold text-sm">Live Services &amp; Rates (Synced to Public Quote)</div>
-        <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-[#F6F6F6]"><tr><th class="p-3">Service</th><th class="p-3">INR</th><th class="p-3">USD</th><th class="p-3">Timeline</th></tr></thead>
-          <tbody class="divide-y divide-[#EEEEEE]">${CACHE.services.map(s => `<tr><td class="p-3 font-bold">${esc(s.name)}</td><td class="p-3 font-mono">${fmtINR(s.inr)}</td><td class="p-3 font-mono">$${s.usd}</td><td class="p-3 text-[#545454]">${esc(s.est_time)}</td></tr>`).join('')}</tbody></table></div>
+      const isAdm = profile.role === 'admin';
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2.5">
+          <div class="font-extrabold text-sm">Add or Update Service &amp; Rate (Updates Public Quote Instantly)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <input id="sv-id" placeholder="ID (e.g. S-18)" class="border rounded-lg px-2.5 py-2 font-mono">
+            <input id="sv-name" placeholder="Service Name" class="border rounded-lg px-2.5 py-2 sm:col-span-2">
+            <input id="sv-inr" type="number" placeholder="INR" class="border rounded-lg px-2.5 py-2 font-mono">
+            <input id="sv-usd" type="number" placeholder="USD" class="border rounded-lg px-2.5 py-2 font-mono">
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="sv-time" placeholder="Est. Timeline (e.g. 7–10 days)" class="flex-1 min-w-[180px] border rounded-lg px-2.5 py-2">
+            <button id="sv-save" class="bg-black text-white font-bold px-4 py-2 rounded-lg">Save Service Live</button>
+          </div>
+        </div>` : ''}
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] overflow-hidden">
+          <div class="p-4 border-b border-[#E2E2E2] font-extrabold text-sm">Live Services &amp; Rates (Synced to Public Quote)</div>
+          <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-[#F6F6F6]"><tr><th class="p-3">ID</th><th class="p-3">Service</th><th class="p-3">INR</th><th class="p-3">USD</th><th class="p-3">Timeline</th>${isAdm ? '<th class="p-3"></th>' : ''}</tr></thead>
+            <tbody class="divide-y divide-[#EEEEEE]">${CACHE.services.map(s => `<tr><td class="p-3 font-mono text-[#545454]">${esc(s.id)}</td><td class="p-3 font-bold">${esc(s.name)}</td><td class="p-3 font-mono">${fmtINR(s.inr)}</td><td class="p-3 font-mono">$${s.usd}</td><td class="p-3 text-[#545454]">${esc(s.est_time)}</td>${isAdm ? `<td class="p-3"><button data-ed-sv="${esc(s.id)}" class="ed-sv underline font-bold">Edit</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+        </div>
       </div>`;
+      if (!isAdm) return;
+      el.querySelectorAll('.ed-sv').forEach(b => b.addEventListener('click', () => {
+        const s = CACHE.services.find(x => x.id === b.dataset.edSv);
+        if (!s) return;
+        document.getElementById('sv-id').value = s.id;
+        document.getElementById('sv-name').value = s.name;
+        document.getElementById('sv-inr').value = s.inr;
+        document.getElementById('sv-usd').value = s.usd;
+        document.getElementById('sv-time').value = s.est_time;
+      }));
+      document.getElementById('sv-save').addEventListener('click', async () => {
+        const row = {
+          id: document.getElementById('sv-id').value.trim(),
+          name: document.getElementById('sv-name').value.trim(),
+          inr: Number(document.getElementById('sv-inr').value) || 0,
+          usd: Number(document.getElementById('sv-usd').value) || 0,
+          est_time: document.getElementById('sv-time').value.trim() || 'TBD'
+        };
+        if (!row.id || !row.name) return toast('Enter Service ID and Name.', true);
+        const { error } = await sb.from('services').upsert(row);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast(`Saved ${row.id} live!`);
+      });
     }
 
     function renderTeam(el) {
-      el.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
-        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2.5">
-          <h3 class="font-extrabold text-sm">All Registered Profiles</h3>
-          ${CACHE.profiles.map(p => `<div class="bg-[#F6F6F6] rounded-xl p-3 flex justify-between"><div><strong>${esc(p.full_name)}</strong><div class="text-[10px] text-[#545454]">${esc(p.email || '')}</div></div><span class="bg-black text-[#D4AF37] px-2.5 py-0.5 rounded-full text-[10px] font-bold h-fit">${esc(p.role)}</span></div>`).join('')}
-        </div>
-        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2">
-          <h3 class="font-extrabold text-sm">Live Attendance Log</h3>
-          ${CACHE.attendance.map(a => `<div class="bg-[#F6F6F6] rounded-xl p-2.5 flex justify-between"><strong>${esc(pName(a.emp_id))}</strong><span class="font-mono">${esc(a.work_date)} · ${esc(a.punch_in)} – ${esc(a.punch_out || 'Active')}</span></div>`).join('') || '<div class="text-[#545454]">No attendance records yet.</div>'}
+      const isAdm = profile.role === 'admin';
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
+          <p class="text-[#545454]">Powered by your <strong>admin-users</strong> Edge Function. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
+            <input id="nu-code" placeholder="Username (e.g. EMP01)" class="border rounded-lg px-3 py-2 uppercase">
+            <select id="nu-role" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="employee">Employee (Staff)</option>
+              <option value="client">Client (Scholar)</option>
+              <option value="admin">Admin (MD)</option>
+            </select>
+            <input id="nu-desig" placeholder="Designation" value="Business Development Associate" class="border rounded-lg px-3 py-2">
+            <input id="nu-pass" type="password" placeholder="Set Password (min 6)" class="border rounded-lg px-3 py-2">
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <button id="nu-create" class="bg-black hover:bg-[#222] text-white font-bold px-4 py-2.5 rounded-xl">Create User Account</button>
+            <span class="text-[10px] text-[#545454]">Quick fill:</span>
+            <button type="button" data-qf="Nithya A|EMP01|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Nithya A</button>
+            <button type="button" data-qf="Bharathy N|EMP02|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Bharathy N</button>
+            <button type="button" data-qf="Nandhakes P S|EMP03|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Nandhakes P S</button>
+          </div>
+        </div>` : ''}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2.5">
+            <h3 class="font-extrabold text-sm">All Registered Profiles (${CACHE.profiles.length})</h3>
+            ${CACHE.profiles.map(p => `<div class="bg-[#F6F6F6] rounded-xl p-3 space-y-2">
+              <div class="flex justify-between items-start gap-2">
+                <div><strong>${esc(p.full_name)}</strong> <span class="font-mono text-[10px] text-[#545454]">(${esc(p.login_code || '-')})</span><div class="text-[10px] text-[#545454]">${esc(p.designation || p.email || '')}</div></div>
+                <span class="bg-black text-[#D4AF37] px-2.5 py-0.5 rounded-full text-[10px] font-bold h-fit">${esc(p.role)}</span>
+              </div>
+              ${isAdm && p.id !== profile.id ? `<div class="flex gap-1.5">
+                <input id="rp-${p.id}" type="password" placeholder="New password (min 6)" class="flex-1 bg-white border rounded-lg px-2.5 py-1 text-[11px]">
+                <button data-rp="${p.id}" class="rp-btn bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Reset Password</button>
+              </div>` : ''}
+            </div>`).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2">
+            <h3 class="font-extrabold text-sm">Live Attendance Log</h3>
+            ${CACHE.attendance.map(a => `<div class="bg-[#F6F6F6] rounded-xl p-2.5 flex justify-between"><strong>${esc(pName(a.emp_id))}</strong><span class="font-mono">${esc(a.work_date)} · ${esc(a.punch_in)} – ${esc(a.punch_out || 'Active')}</span></div>`).join('') || '<div class="text-[#545454]">No attendance records yet.</div>'}
+          </div>
         </div>
       </div>`;
+
+      if (!isAdm) return;
+      el.querySelectorAll('.qf-btn').forEach(b => b.addEventListener('click', () => {
+        const [n, c, r, d] = b.dataset.qf.split('|');
+        document.getElementById('nu-name').value = n;
+        document.getElementById('nu-code').value = c;
+        document.getElementById('nu-role').value = r;
+        document.getElementById('nu-desig').value = d;
+        document.getElementById('nu-pass').focus();
+      }));
+      document.getElementById('nu-create').addEventListener('click', async () => {
+        const full_name = document.getElementById('nu-name').value.trim();
+        const username = document.getElementById('nu-code').value.trim();
+        const role = document.getElementById('nu-role').value;
+        const designation = document.getElementById('nu-desig').value.trim();
+        const password = document.getElementById('nu-pass').value;
+        if (!full_name || !username || password.length < 6) return toast('Enter name, username & password (6+ chars).', true);
+        const { data, error } = await sb.functions.invoke('admin-users', { body: { action: 'create', full_name, username, role, designation, password } });
+        if (error || data?.error) return toast((data && data.error) || error.message || 'Deploy admin-users Edge Function first.', true);
+        await loadRoleData(); renderShell(); toast(`Created ${username.toUpperCase()} (${full_name})!`);
+      });
+      el.querySelectorAll('.rp-btn').forEach(b => b.addEventListener('click', async () => {
+        const pw = document.getElementById('rp-' + b.dataset.rp).value;
+        if (pw.length < 6) return toast('Password must be at least 6 characters.', true);
+        const { data, error } = await sb.functions.invoke('admin-users', { body: { action: 'reset_password', user_id: b.dataset.rp, password: pw } });
+        if (error || data?.error) return toast((data && data.error) || error.message, true);
+        document.getElementById('rp-' + b.dataset.rp).value = '';
+        toast('Password updated live!');
+      }));
     }
 
-    function renderFiles(el) {
-      el.innerHTML = `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3 text-xs max-w-xl">
-        <h3 class="font-extrabold text-sm">Private Encrypted File Upload (PDF / Excel / Photos)</h3>
-        <p class="text-[#545454]">Files upload into your private folder inside Supabase Storage — only you and Employer (MD) can access them.</p>
-        <input id="priv-file" type="file" class="w-full text-xs">
-        <button id="priv-up" class="bg-black text-white font-bold px-4 py-2.5 rounded-xl">Upload Privately</button>
+    let selectedVaultOwner = null;
+    async function renderFiles(el) {
+      const isAdm = profile.role === 'admin';
+      if (!selectedVaultOwner) selectedVaultOwner = profile.id;
+      const people = isAdm ? CACHE.profiles : [profile];
+      if (isAdm && !people.some(x => x.id === selectedVaultOwner)) selectedVaultOwner = profile.id;
+
+      el.innerHTML = `<div class="space-y-4 text-xs max-w-2xl">
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <h3 class="font-extrabold text-sm">Private Encrypted Document Vault</h3>
+          <p class="text-[#545454]">${isAdm ? 'Upload Appointment Letters, offer PDFs, Excel sheets, or client files directly from here—no need to open GitHub or Supabase again.' : 'View documents assigned to you by Employer (MD) or upload your own files securely.'}</p>
+          ${isAdm ? `<div>
+            <label class="block text-[10px] font-bold uppercase tracking-wide text-[#545454] mb-1">Choose Person / Folder</label>
+            <select id="priv-owner" class="w-full border border-[#CCCCCC] rounded-xl px-3 py-2 text-xs font-semibold">
+              ${people.map(u => `<option value="${u.id}" ${u.id === selectedVaultOwner ? 'selected' : ''}>${esc(u.login_code || u.role.toUpperCase())} — ${esc(u.full_name)} (${esc(u.role)})</option>`).join('')}
+            </select>
+          </div>` : ''}
+          <input id="priv-file" type="file" class="w-full text-xs border border-dashed border-[#CCCCCC] rounded-xl p-3 bg-[#F6F6F6]">
+          <button id="priv-up" class="bg-black hover:bg-[#222] text-white font-bold px-4 py-2.5 rounded-xl">Upload Directly to Vault</button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="font-extrabold text-sm">Saved Files</h4>
+            <button id="priv-refresh" class="text-[11px] font-bold underline">Refresh</button>
+          </div>
+          <div id="priv-list" class="text-[#545454]">Loading files…</div>
+        </div>
       </div>`;
+
+      async function loadVaultList() {
+        const listEl = document.getElementById('priv-list');
+        if (!listEl) return;
+        const folder = isAdm ? selectedVaultOwner : profile.id;
+        const { data, error } = await sb.storage.from('portal-files').list(folder, { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+        if (error) { listEl.innerHTML = `<div class="sig-red rounded-lg px-3 py-2 font-bold">${esc(error.message)}</div>`; return; }
+        const files = (data || []).filter(f => f.name && f.name !== '.emptyFolderPlaceholder');
+        if (!files.length) { listEl.innerHTML = '<div class="text-[#545454]">No files uploaded in this folder yet.</div>'; return; }
+        listEl.innerHTML = files.map(f => {
+          const fullPath = `${folder}/${f.name}`;
+          const kb = f.metadata && f.metadata.size ? Math.max(1, Math.round(f.metadata.size / 1024)) + ' KB' : '';
+          const cleanName = f.name.replace(/^\d+_/, '');
+          return `<div class="bg-[#F6F6F6] border border-[#E2E2E2] rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-black truncate">${esc(cleanName)}</div>
+              <div class="text-[10px] text-[#545454]">${esc(kb)}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button data-open-f="${esc(fullPath)}" class="open-vault-f bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Open / Download</button>
+              ${isAdm ? `<button data-del-f="${esc(fullPath)}" class="del-vault-f sig-red px-2.5 py-1 rounded-lg text-[10px] font-bold">Delete</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        listEl.querySelectorAll('.open-vault-f').forEach(b => b.addEventListener('click', async () => {
+          const { data: s, error: sErr } = await sb.storage.from('portal-files').createSignedUrl(b.dataset.openF, 300);
+          if (sErr) return toast(sErr.message, true);
+          window.open(s.signedUrl, '_blank', 'noopener');
+        }));
+        listEl.querySelectorAll('.del-vault-f').forEach(b => b.addEventListener('click', async () => {
+          if (b.dataset.armed !== '1') {
+            b.dataset.armed = '1';
+            b.textContent = 'Confirm Delete';
+            setTimeout(() => { if (b.isConnected && b.dataset.armed === '1') { b.dataset.armed = ''; b.textContent = 'Delete'; } }, 4000);
+            return;
+          }
+          const { error: dErr } = await sb.storage.from('portal-files').remove([b.dataset.delF]);
+          if (dErr) return toast(dErr.message, true);
+          toast('File deleted.');
+          loadVaultList();
+        }));
+      }
+
+      const ownerSel = document.getElementById('priv-owner');
+      if (ownerSel) ownerSel.addEventListener('change', () => { selectedVaultOwner = ownerSel.value; loadVaultList(); });
+      document.getElementById('priv-refresh').addEventListener('click', loadVaultList);
       document.getElementById('priv-up').addEventListener('click', async () => {
         const f = document.getElementById('priv-file').files[0];
         if (!f) return toast('Select a file first.', true);
-        const path = `${profile.id}/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-        const { error } = await sb.storage.from('portal-files').upload(path, f);
+        const folder = isAdm ? selectedVaultOwner : profile.id;
+        const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `${folder}/${Date.now()}_${safeName}`;
+        const { error } = await sb.storage.from('portal-files').upload(path, f, { upsert: true });
         if (error) return toast(error.message, true);
-        toast(`Uploaded "${f.name}" privately!`);
+        document.getElementById('priv-file').value = '';
+        toast(`Uploaded "${f.name}" to vault!`);
+        loadVaultList();
       });
+
+      loadVaultList();
     }
 
     function renderBankSettings(el) {
