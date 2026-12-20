@@ -759,7 +759,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
-          <p class="text-[#545454]">Powered by your <strong>admin-users</strong> Edge Function. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. EMP01)" class="border rounded-lg px-3 py-2 uppercase">
@@ -816,14 +816,14 @@
         const designation = document.getElementById('nu-desig').value.trim();
         const password = document.getElementById('nu-pass').value;
         if (!full_name || !username || password.length < 6) return toast('Enter name, username & password (6+ chars).', true);
-        const { data, error } = await sb.functions.invoke('admin-users', { body: { action: 'create', full_name, username, role, designation, password } });
-        if (error || data?.error) return toast((data && data.error) || error.message || 'Deploy admin-users Edge Function first.', true);
+        const { data, error } = await sb.functions.invoke('smart-responder', { body: { action: 'create', full_name, username, role, designation, password } });
+        if (error || data?.error) return toast((data && data.error) || error.message || 'Check smart-responder Edge Function.', true);
         await loadRoleData(); renderShell(); toast(`Created ${username.toUpperCase()} (${full_name})!`);
       });
       el.querySelectorAll('.rp-btn').forEach(b => b.addEventListener('click', async () => {
         const pw = document.getElementById('rp-' + b.dataset.rp).value;
         if (pw.length < 6) return toast('Password must be at least 6 characters.', true);
-        const { data, error } = await sb.functions.invoke('admin-users', { body: { action: 'reset_password', user_id: b.dataset.rp, password: pw } });
+        const { data, error } = await sb.functions.invoke('smart-responder', { body: { action: 'reset_password', user_id: b.dataset.rp, password: pw } });
         if (error || data?.error) return toast((data && data.error) || error.message, true);
         document.getElementById('rp-' + b.dataset.rp).value = '';
         toast('Password updated live!');
