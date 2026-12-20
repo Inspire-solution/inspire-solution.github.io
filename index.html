@@ -207,7 +207,106 @@
     let sessionUser = null;
     let profile = null;
     let tab = 'dashboard';
-    let CACHE = { services: [], profiles: [], work: [], tasks: [], attendance: [], proofs: [], queries: [], bank: {}, targets: [], reports: [], candidates: [], reviews: [] };
+    let selectedVaultOwner = null;
+    let CACHE = { services: [], profiles: [], work: [], tasks: [], attendance: [], proofs: [], queries: [], bank: {}, targets: [], reports: [], candidates: [], reviews: [], onboarding: [], offers: [], leaves: [], bills: [] };
+
+    function guessMime(name) {
+      const ext = (String(name || '').split('.').pop() || '').toLowerCase();
+      if (ext === 'pdf') return 'application/pdf';
+      if (ext === 'png') return 'image/png';
+      if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+      if (ext === 'webp') return 'image/webp';
+      if (ext === 'doc') return 'application/msword';
+      if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (ext === 'xls') return 'application/vnd.ms-excel';
+      if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      if (ext === 'csv') return 'text/csv';
+      return 'application/octet-stream';
+    }
+
+    async function openStorageFile(filePath, displayName) {
+      const cleanName = (displayName || String(filePath || '').split('/').pop() || 'document').replace(/^\d+_/, '');
+      const existing = document.getElementById('file-preview-modal');
+      if (existing) existing.remove();
+
+      const modal = document.createElement('div');
+      modal.id = 'file-preview-modal';
+      modal.className = 'fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-3 sm:p-5';
+      modal.innerHTML = `<div class="bg-white rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-[#D4AF37]">
+        <div class="bg-black text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#D4AF37]">
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">Private Encrypted File</div>
+            <div class="text-xs sm:text-sm font-bold truncate">${esc(cleanName)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <a id="fpm-open" href="#" target="_blank" rel="noopener" class="hidden bg-[#D4AF37] text-black text-[11px] font-bold px-3 py-1.5 rounded-lg">Open Tab ↗</a>
+            <a id="fpm-dl" href="#" download="${esc(cleanName)}" class="hidden bg-[#05944F] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg">Download ⬇</a>
+            <button id="fpm-close" type="button" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Close ✕</button>
+          </div>
+        </div>
+        <div id="fpm-body" class="flex-1 overflow-auto bg-[#F6F6F6] p-3 flex items-center justify-center min-h-[260px] text-xs text-[#545454]">
+          Loading file securely…
+        </div>
+      </div>`;
+      document.body.appendChild(modal);
+      let blobUrlToRevoke = null;
+      const closeModal = () => {
+        if (blobUrlToRevoke) { try { URL.revokeObjectURL(blobUrlToRevoke); } catch (_) {} }
+        modal.remove();
+      };
+      modal.querySelector('#fpm-close').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      const body = modal.querySelector('#fpm-body');
+      const openA = modal.querySelector('#fpm-open');
+      const dlA = modal.querySelector('#fpm-dl');
+
+      try {
+        const [{ data: signed, error: sErr }, { data: blob, error: dErr }] = await Promise.all([
+          sb.storage.from('portal-files').createSignedUrl(filePath, 3600),
+          sb.storage.from('portal-files').download(filePath)
+        ]);
+        if (dErr && sErr) {
+          body.innerHTML = `<div class="bg-[#FFF0EE] border border-[#F5B5AC] text-[#E11900] rounded-xl p-4 font-bold max-w-md text-center">Could not open file: ${esc(dErr.message || sErr.message)}<div class="text-[11px] font-normal text-[#545454] mt-2">Make sure the v20-live Storage SQL was run in Supabase SQL Editor.</div></div>`;
+          return;
+        }
+        const ext = (cleanName.split('.').pop() || '').toLowerCase();
+        const isImg = ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext);
+        const isPdf = ext === 'pdf';
+
+        if (signed?.signedUrl) {
+          openA.href = signed.signedUrl;
+          openA.classList.remove('hidden');
+        }
+        if (blob) {
+          const typedBlob = new Blob([blob], { type: blob.type || guessMime(cleanName) });
+          blobUrlToRevoke = URL.createObjectURL(typedBlob);
+          dlA.href = blobUrlToRevoke;
+          dlA.classList.remove('hidden');
+          if (!signed?.signedUrl) { openA.href = blobUrlToRevoke; openA.classList.remove('hidden'); }
+        } else if (signed?.signedUrl) {
+          dlA.href = signed.signedUrl;
+          dlA.classList.remove('hidden');
+        }
+
+        if (isImg) {
+          body.innerHTML = `<img src="${blobUrlToRevoke || signed.signedUrl}" alt="${esc(cleanName)}" class="max-w-full max-h-[76vh] rounded-xl shadow border bg-white">`;
+        } else if (isPdf) {
+          const pdfSrc = signed?.signedUrl || blobUrlToRevoke;
+          body.innerHTML = `<div class="w-full flex flex-col gap-2">
+            <iframe src="${pdfSrc}" class="w-full h-[68vh] rounded-xl border bg-white" title="${esc(cleanName)}"></iframe>
+            <div class="text-[11px] text-center text-[#545454]">If the preview is blank on your phone browser, tap <strong>Download ⬇</strong> or <strong>Open Tab ↗</strong> above.</div>
+          </div>`;
+        } else {
+          body.innerHTML = `<div class="bg-white border border-[#E2E2E2] rounded-2xl p-6 text-center space-y-3 max-w-md">
+            <div class="text-base font-extrabold text-black">${esc(cleanName)}</div>
+            <p class="text-[11px] text-[#545454]">This file type cannot be previewed directly inside the browser. Use <strong>Download ⬇</strong> or <strong>Open Tab ↗</strong> above.</p>
+          </div>`;
+        }
+      } catch (err) {
+        body.innerHTML = `<div class="bg-[#FFF0EE] border border-[#F5B5AC] text-[#E11900] rounded-xl p-4 font-bold">${esc(err?.message || 'Unexpected error opening file')}</div>`;
+      }
+    }
 
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
     function fmtINR(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
@@ -349,6 +448,26 @@
         CACHE.candidates = [];
         CACHE.reviews = [];
       }
+      try {
+        const [obR, ofR, lvR] = await Promise.all([
+          sb.from('hr_onboarding').select('*').order('created_at', { ascending: false }),
+          sb.from('hr_offer_letters').select('*').order('created_at', { ascending: false }),
+          sb.from('hr_leaves').select('*').order('created_at', { ascending: false })
+        ]);
+        CACHE.onboarding = obR.data || [];
+        CACHE.offers = ofR.data || [];
+        CACHE.leaves = lvR.data || [];
+      } catch (e) {
+        CACHE.onboarding = [];
+        CACHE.offers = [];
+        CACHE.leaves = [];
+      }
+      try {
+        const blR = await sb.from('client_bills').select('*').order('created_at', { ascending: false });
+        CACHE.bills = blR.data || [];
+      } catch (e) {
+        CACHE.bills = [];
+      }
     }
 
     async function enterApp(user) {
@@ -415,6 +534,7 @@
       { id: 'dashboard', label: 'MD Dashboard', icon: 'layout-dashboard' },
       { id: 'work', label: 'Work IDs & Clients', icon: 'package-check' },
       { id: 'proofs', label: 'Payment Proofs', icon: 'wallet' },
+      { id: 'bills', label: 'Client Bills & PDF', icon: 'receipt' },
       { id: 'queries', label: 'Client Queries', icon: 'message-square-warning' },
       { id: 'tasks', label: 'Tasks & Duties', icon: 'check-square' },
       { id: 'targets', label: 'Targets & KPIs', icon: 'target' },
@@ -422,6 +542,9 @@
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'recruitment', label: 'Recruitment & CVs', icon: 'user-plus' },
+      { id: 'onboarding', label: 'Onboarding', icon: 'clipboard-check' },
+      { id: 'offers', label: 'Offer Letters', icon: 'file-text' },
+      { id: 'leaves', label: 'Leave Management', icon: 'calendar-off' },
       { id: 'performance', label: 'HR Performance', icon: 'award' },
       { id: 'team', label: 'Staff & Attendance', icon: 'users' },
       { id: 'files', label: 'Private Files', icon: 'folder-lock' },
@@ -434,6 +557,7 @@
       { id: 'tasks', label: 'My Tasks', icon: 'check-square' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'targets', label: 'My Targets', icon: 'target' },
+      { id: 'leaves', label: 'Leave / WFH', icon: 'calendar-off' },
       { id: 'performance', label: 'My Performance', icon: 'award' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'queries', label: 'Assigned Queries', icon: 'message-square-warning' },
@@ -447,7 +571,11 @@
       { id: 'targets', label: 'Fix Targets & KPIs', icon: 'target' },
       { id: 'tasks', label: 'Assign Tasks', icon: 'check-square' },
       { id: 'work', label: 'Assign Work & Leads', icon: 'package-check' },
+      { id: 'bills', label: 'Client Bills', icon: 'receipt' },
       { id: 'recruitment', label: 'Recruitment & CVs', icon: 'user-plus' },
+      { id: 'onboarding', label: 'Onboarding', icon: 'clipboard-check' },
+      { id: 'offers', label: 'Offer Letters', icon: 'file-text' },
+      { id: 'leaves', label: 'Leave Management', icon: 'calendar-off' },
       { id: 'performance', label: 'HR Performance', icon: 'award' },
       { id: 'team', label: 'Staff & Attendance', icon: 'users' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
@@ -459,9 +587,11 @@
       { id: 'dashboard', label: 'Manager Hub', icon: 'layout-dashboard' },
       { id: 'reports', label: 'MD Orders & P&L', icon: 'bar-chart-3' },
       { id: 'proofs', label: 'Payment Proofs', icon: 'wallet' },
+      { id: 'bills', label: 'Client Bills & PDF', icon: 'receipt' },
       { id: 'targets', label: 'Fix Targets & KPIs', icon: 'target' },
       { id: 'tasks', label: 'Assign Tasks', icon: 'check-square' },
       { id: 'work', label: 'Assign Work & Leads', icon: 'package-check' },
+      { id: 'leaves', label: 'Leave / WFH', icon: 'calendar-off' },
       { id: 'performance', label: 'My Performance', icon: 'award' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
@@ -473,7 +603,10 @@
       { id: 'dashboard', label: 'Team Command', icon: 'activity' },
       { id: 'tasks', label: 'Assign & Coach Tasks', icon: 'check-square' },
       { id: 'work', label: 'Assign Work & Sheets', icon: 'package-check' },
+      { id: 'bills', label: 'Branch Bills', icon: 'receipt' },
       { id: 'targets', label: 'My Team Targets', icon: 'target' },
+      { id: 'onboarding', label: 'Onboarding', icon: 'clipboard-check' },
+      { id: 'leaves', label: 'Team Leaves', icon: 'calendar-off' },
       { id: 'performance', label: 'Team Performance', icon: 'award' },
       { id: 'queries', label: 'Branch Queries', icon: 'message-square-warning' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
@@ -485,6 +618,7 @@
     const CLIENT_TABS = [
       { id: 'dashboard', label: 'My Work Tracker', icon: 'package-check' },
       { id: 'proofs', label: 'Pay & Proofs', icon: 'wallet' },
+      { id: 'bills', label: 'My Bills & PDF', icon: 'receipt' },
       { id: 'queries', label: 'Queries & Help', icon: 'message-square-warning' },
       { id: 'ai', label: 'AI Research Helper', icon: 'sparkles' },
       { id: 'about', label: 'About & Links', icon: 'globe' }
@@ -529,6 +663,10 @@
       else if (tab === 'targets') renderTargets(el);
       else if (tab === 'reports') renderReports(el);
       else if (tab === 'recruitment') renderRecruitment(el);
+      else if (tab === 'onboarding') renderOnboarding(el);
+      else if (tab === 'offers') renderOffers(el);
+      else if (tab === 'bills') renderBills(el);
+      else if (tab === 'leaves') renderLeaves(el);
       else if (tab === 'performance') renderPerformance(el);
       else if (tab === 'chat') renderBranchChat(el);
       else if (tab === 'ai') renderAI(el);
@@ -597,7 +735,10 @@
               <button type="button" data-go-tab="tasks" class="mgr-nav bg-[#F6F6F6] border border-[#E2E2E2] font-bold py-3 px-3 rounded-xl text-left"><div>✅ Assign Tasks</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Delegate across branches</div></button>
               <button type="button" data-go-tab="work" class="mgr-nav bg-[#F6F6F6] border border-[#E2E2E2] font-bold py-3 px-3 rounded-xl text-left"><div>📂 Assign Work &amp; Leads</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Share Excel Lead Sheets</div></button>
               ${isHR() ? `<button type="button" data-go-tab="recruitment" class="mgr-nav bg-[#FFF9E6] border border-[#D4AF37] font-bold py-3 px-3 rounded-xl text-left"><div>🧑‍💼 Recruitment &amp; CVs</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Upload resumes &amp; hire</div></button>
-              <button type="button" data-go-tab="performance" class="mgr-nav bg-[#EEF8F2] border border-[#9AD9B8] font-bold py-3 px-3 rounded-xl text-left"><div>🏆 HR Performance</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Reviews for all staff &amp; managers</div></button>` : ''}
+              <button type="button" data-go-tab="performance" class="mgr-nav bg-[#EEF8F2] border border-[#9AD9B8] font-bold py-3 px-3 rounded-xl text-left"><div>🏆 HR Performance</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Reviews for all staff &amp; managers</div></button>
+              <button type="button" data-go-tab="onboarding" class="mgr-nav bg-[#EEF2FF] border border-[#BFDBFE] font-bold py-3 px-3 rounded-xl text-left"><div>📋 Onboarding</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Joining checklists</div></button>
+              <button type="button" data-go-tab="offers" class="mgr-nav bg-[#F6F6F6] border border-[#E2E2E2] font-bold py-3 px-3 rounded-xl text-left"><div>📝 Offer Letters</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Generate PDF offers</div></button>
+              <button type="button" data-go-tab="leaves" class="mgr-nav bg-[#FFF0EE] border border-[#F5B5AC] font-bold py-3 px-3 rounded-xl text-left"><div>🗓️ Leave Requests</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Approve staff leave</div></button>` : ''}
             </div>
           </div>
 
@@ -1043,16 +1184,14 @@
         const txn = document.getElementById('pp-txn').value.trim();
         if (!f || !amt || !txn) return toast('Enter Amount, Transaction ID & choose a file.', true);
         const path = `${profile.id}/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-        const { error: uErr } = await sb.storage.from('portal-files').upload(path, f);
+        const { error: uErr } = await sb.storage.from('portal-files').upload(path, f, { upsert: true, contentType: f.type || guessMime(f.name) });
         if (uErr) return toast(uErr.message, true);
         const { error } = await sb.from('payment_proofs').insert({ client_id: profile.id, amount: amt, txn_id: txn, file_path: path, file_name: f.name, status: 'Pending Verification' });
         if (error) return toast(error.message, true);
         await loadRoleData(); renderShell(); toast('Proof uploaded privately!');
       });
-      el.querySelectorAll('.view-f').forEach(b => b.addEventListener('click', async () => {
-        const { data, error } = await sb.storage.from('portal-files').createSignedUrl(b.dataset.viewF, 60);
-        if (error) return toast(error.message, true);
-        window.open(data.signedUrl, '_blank', 'noopener');
+      el.querySelectorAll('.view-f').forEach(b => b.addEventListener('click', () => {
+        openStorageFile(b.dataset.viewF, b.dataset.viewF.split('/').pop());
       }));
       el.querySelectorAll('.app-p').forEach(b => b.addEventListener('click', async () => {
         const { error } = await sb.from('payment_proofs').update({ status: 'Verified' }).eq('id', b.dataset.appP);
@@ -1945,7 +2084,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isMasterMD ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Staff, Manager, Team Lead or Client Login</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v19-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v23-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. HR01)" class="border rounded-lg px-3 py-2 uppercase">
@@ -2121,18 +2260,25 @@
     }
 
     async function renderFiles(el) {
-      const isAdm = profile.role === 'admin';
+      const isAdm = profile.role === 'admin' || isHR() || isAcc();
+      const canSeeBranch = isTL();
+      const myBranch = profile.branch || 'Palakkad Branch';
       if (!selectedVaultOwner) selectedVaultOwner = profile.id;
-      const people = isAdm ? CACHE.profiles : [profile];
-      if (isAdm && !people.some(x => x.id === selectedVaultOwner)) selectedVaultOwner = profile.id;
+      const people = isAdm
+        ? CACHE.profiles
+        : canSeeBranch
+          ? CACHE.profiles.filter(u => u.id === profile.id || (u.role === 'employee' && (u.branch || 'Palakkad Branch') === myBranch))
+          : [profile];
+      if ((isAdm || canSeeBranch) && !(isAdm && selectedVaultOwner === 'hr_resumes') && !people.some(x => x.id === selectedVaultOwner)) selectedVaultOwner = profile.id;
 
       el.innerHTML = `<div class="space-y-4 text-xs max-w-2xl">
         <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Private Encrypted Document Vault</h3>
           <p class="text-[#545454]">${isAdm ? 'Upload Appointment Letters, offer PDFs, Excel sheets, or client files directly from here—no need to open GitHub or Supabase again.' : 'View documents assigned to you by Employer (MD) or upload your own files securely.'}</p>
-          ${isAdm ? `<div>
+          ${(isAdm || canSeeBranch) ? `<div>
             <label class="block text-[10px] font-bold uppercase tracking-wide text-[#545454] mb-1">Choose Person / Folder</label>
             <select id="priv-owner" class="w-full border border-[#CCCCCC] rounded-xl px-3 py-2 text-xs font-semibold">
+              ${isAdm ? `<option value="hr_resumes" ${selectedVaultOwner === 'hr_resumes' ? 'selected' : ''}>📄 HR Resumes &amp; CVs (Shared Folder)</option>` : ''}
               ${people.map(u => `<option value="${u.id}" ${u.id === selectedVaultOwner ? 'selected' : ''}>${esc(u.login_code || u.role.toUpperCase())} — ${esc(u.full_name)} (${esc(u.role)})</option>`).join('')}
             </select>
           </div>` : ''}
@@ -2152,7 +2298,7 @@
       async function loadVaultList() {
         const listEl = document.getElementById('priv-list');
         if (!listEl) return;
-        const folder = isAdm ? selectedVaultOwner : profile.id;
+        const folder = (isAdm || canSeeBranch) ? selectedVaultOwner : profile.id;
         const { data, error } = await sb.storage.from('portal-files').list(folder, { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
         if (error) { listEl.innerHTML = `<div class="sig-red rounded-lg px-3 py-2 font-bold">${esc(error.message)}</div>`; return; }
         const files = (data || []).filter(f => f.name && f.name !== '.emptyFolderPlaceholder');
@@ -2168,14 +2314,12 @@
             </div>
             <div class="flex items-center gap-2">
               <button data-open-f="${esc(fullPath)}" class="open-vault-f bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Open / Download</button>
-              ${isAdm ? `<button data-del-f="${esc(fullPath)}" class="del-vault-f sig-red px-2.5 py-1 rounded-lg text-[10px] font-bold">Delete</button>` : ''}
+              ${profile.role === 'admin' ? `<button data-del-f="${esc(fullPath)}" class="del-vault-f sig-red px-2.5 py-1 rounded-lg text-[10px] font-bold">Delete</button>` : ''}
             </div>
           </div>`;
         }).join('');
-        listEl.querySelectorAll('.open-vault-f').forEach(b => b.addEventListener('click', async () => {
-          const { data: s, error: sErr } = await sb.storage.from('portal-files').createSignedUrl(b.dataset.openF, 300);
-          if (sErr) return toast(sErr.message, true);
-          window.open(s.signedUrl, '_blank', 'noopener');
+        listEl.querySelectorAll('.open-vault-f').forEach(b => b.addEventListener('click', () => {
+          openStorageFile(b.dataset.openF, b.dataset.openF.split('/').pop());
         }));
         listEl.querySelectorAll('.del-vault-f').forEach(b => b.addEventListener('click', async () => {
           if (b.dataset.armed !== '1') {
@@ -2197,10 +2341,10 @@
       document.getElementById('priv-up').addEventListener('click', async () => {
         const f = document.getElementById('priv-file').files[0];
         if (!f) return toast('Select a file first.', true);
-        const folder = isAdm ? selectedVaultOwner : profile.id;
+        const folder = (isAdm || canSeeBranch) ? selectedVaultOwner : profile.id;
         const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         const path = `${folder}/${Date.now()}_${safeName}`;
-        const { error } = await sb.storage.from('portal-files').upload(path, f, { upsert: true });
+        const { error } = await sb.storage.from('portal-files').upload(path, f, { upsert: true, contentType: f.type || guessMime(f.name) });
         if (error) return toast(error.message, true);
         document.getElementById('priv-file').value = '';
         toast(`Uploaded "${f.name}" to vault!`);
@@ -2423,7 +2567,7 @@
     }
 
     // =========================================================================
-    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v19-live)
+    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v23-live)
     // =========================================================================
     const HR_STAGES = ['New', 'Screening', 'Interview', 'Selected', 'Offer Sent', 'Hired', 'On Hold', 'Rejected'];
     let hrCandFilterStage = 'ALL';
@@ -2464,7 +2608,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Recruitment &amp; CV Management</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Add new candidates, upload resumes/CVs (PDF, DOC, DOCX), track interview stages &amp; hiring across branches.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v19-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v23-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2556,12 +2700,12 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                ${c.resume_path ? `<button type="button" data-cv-path="${esc(c.resume_path)}" class="cd-view-cv bg-[#FFF9E6] border border-[#D4AF37] text-[#8A6D1C] font-bold px-3 py-1.5 rounded-lg text-[11px]">View CV ↗</button>` : ''}
+                ${c.resume_path ? `<button type="button" data-cv-path="${esc(c.resume_path)}" data-cv-name="${esc(c.resume_name || '')}" class="cd-view-cv bg-[#FFF9E6] border border-[#D4AF37] text-[#8A6D1C] font-bold px-3 py-1.5 rounded-lg text-[11px]">View CV ↗</button>` : ''}
                 ${c.resume_url ? `<a href="${esc(c.resume_url)}" target="_blank" rel="noopener" class="bg-[#EEF2FF] border border-[#BFDBFE] text-[#1D4ED8] font-bold px-3 py-1.5 rounded-lg text-[11px]">CV Link ↗</a>` : ''}
                 ${canEdit ? `<select data-cd-id="${esc(c.id)}" class="cd-stage-sel border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
                   ${HR_STAGES.map(s => `<option value="${esc(s)}" ${c.stage === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
                 </select>
-                <button type="button" data-cd-del="${esc(c.id)}" class="cd-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}
+                ${profile.role === 'admin' ? `<button type="button" data-cd-del="${esc(c.id)}" class="cd-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
               </div>
             </div>
             ${c.resume_name ? `<div class="text-[10px] text-[#545454]">Attached file: <span class="font-mono">${esc(c.resume_name)}</span></div>` : ''}
@@ -2577,10 +2721,8 @@
       const srch = el.querySelector('#cd-search');
       if (srch) srch.addEventListener('input', () => { hrCandSearch = srch.value; renderRecruitment(el); });
 
-      el.querySelectorAll('.cd-view-cv').forEach(b => b.addEventListener('click', async () => {
-        const { data, error } = await sb.storage.from('portal-files').createSignedUrl(b.dataset.cvPath, 300);
-        if (error || !data?.signedUrl) return toast(error?.message || 'Could not open CV', true);
-        window.open(data.signedUrl, '_blank', 'noopener');
+      el.querySelectorAll('.cd-view-cv').forEach(b => b.addEventListener('click', () => {
+        openStorageFile(b.dataset.cvPath, b.dataset.cvName || b.dataset.cvPath.split('/').pop());
       }));
 
       el.querySelectorAll('.cd-stage-sel').forEach(sel => sel.addEventListener('change', async () => {
@@ -2617,7 +2759,7 @@
             }
             const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
             const path = `hr_resumes/${Date.now()}_${safeName}`;
-            const { error: upErr } = await sb.storage.from('portal-files').upload(path, f, { upsert: false });
+            const { error: upErr } = await sb.storage.from('portal-files').upload(path, f, { upsert: true, contentType: f.type || guessMime(f.name) });
             if (upErr) {
               btn.disabled = false; btn.textContent = '+ Save Candidate';
               return toast('CV upload failed: ' + upErr.message, true);
@@ -2654,7 +2796,7 @@
     }
 
     // =========================================================================
-    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v19-live)
+    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v23-live)
     // =========================================================================
     let perfRoleFilter = 'ALL';
     let perfBranchFilter = 'ALL';
@@ -2735,7 +2877,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${isTop ? 'Performance Reviews &amp; Scorecards' : isLead ? `${esc(myBranch)} Performance` : esc(profile.full_name)}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${isTop ? 'Evaluate Employees, Team Leaders &amp; Managers with live attendance, task &amp; target metrics.' : isLead ? 'Track and review your branch team members alongside your own scorecard.' : 'Track your attendance, task completion, targets &amp; HR appraisals.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v19-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v23-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2859,7 +3001,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <div class="text-lg font-extrabold text-[#05944F]">${Number(r.overall_rating || 0).toFixed(1)}<span class="text-[11px] text-[#545454] font-semibold"> / 5</span></div>
-                  ${isTop ? `<button type="button" data-pf-del="${esc(r.id)}" class="pf-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+                  ${profile.role === 'admin' ? `<button type="button" data-pf-del="${esc(r.id)}" class="pf-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
                 </div>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-[#F6F6F6] rounded-xl p-2.5">
@@ -2947,6 +3089,817 @@
         const { error } = await sb.from('hr_performance_reviews').delete().eq('id', b.dataset.pfDel);
         if (error) return toast(error.message, true);
         await loadRoleData(); renderPerformance(el); toast('Review deleted');
+      }));
+    }
+
+    // =========================================================================
+    // HR ONBOARDING CHECKLISTS (v23-live)
+    // =========================================================================
+    const DEFAULT_ONB_ITEMS = [
+      'Offer Letter Signed & Returned',
+      'ID & Address Proof Verified',
+      'Bank Details Collected for Payroll',
+      'Portal Login & Role Assigned',
+      'Branch Induction & Team Intro Completed',
+      'Training Hub Modules Started',
+      'Tools / Assets / Access Provided'
+    ];
+
+    function renderOnboarding(el) {
+      const canCreate = profile.role === 'admin' || isHR() || isTL();
+      const myBranch = profile.branch || 'Palakkad Branch';
+      const all = (CACHE.onboarding || []).filter(r =>
+        profile.role === 'admin' || isHR() || (isTL() && (r.branch || 'Palakkad Branch') === myBranch) || r.profile_id === profile.id
+      );
+      const completedCnt = all.filter(r => r.status === 'Completed').length;
+      const inProgCnt = all.length - completedCnt;
+      const branchOpts = BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('') + '<option value="All Branches (HQ)">All Branches (HQ)</option>';
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">HR Joining Workflow</div>
+            <h3 class="text-xl font-extrabold mt-0.5">Onboarding Checklists</h3>
+            <p class="text-xs text-neutral-300 mt-0.5">Track documents, portal setup, induction, and training progress for every new joiner.</p>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v23-live</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Total</div><div class="text-2xl font-extrabold mt-1">${all.length}</div></div>
+          <div class="bg-white rounded-2xl border border-[#D4AF37] p-4"><div class="text-[10px] font-bold uppercase text-[#8A6D1C]">In Progress</div><div class="text-2xl font-extrabold mt-1 text-[#8A6D1C]">${inProgCnt}</div></div>
+          <div class="bg-white rounded-2xl border border-[#9AD9B8] p-4"><div class="text-[10px] font-bold uppercase text-[#05944F]">Completed</div><div class="text-2xl font-extrabold mt-1 text-[#05944F]">${completedCnt}</div></div>
+        </div>
+
+        ${canCreate ? `<form id="ob-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <h4 class="font-extrabold text-sm">+ Start New Joiner Onboarding</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <input id="ob-name" required placeholder="New Joiner Full Name *" class="border rounded-lg px-3 py-2">
+            <input id="ob-role" required placeholder="Role / Designation *" class="border rounded-lg px-3 py-2">
+            <select id="ob-branch" class="border rounded-lg px-3 py-2 bg-white">${branchOpts}</select>
+            <input id="ob-date" type="date" title="Joining Date" class="border rounded-lg px-3 py-2">
+            <input id="ob-mentor" placeholder="Mentor / Reporting To" class="border rounded-lg px-3 py-2">
+          </div>
+          <input id="ob-notes" placeholder="Optional joining notes or remarks..." class="w-full border rounded-lg px-3 py-2">
+          <div class="flex justify-end"><button type="submit" class="bg-black text-[#D4AF37] font-bold px-5 py-2.5 rounded-xl">Create Checklist</button></div>
+        </form>` : ''}
+
+        <div class="space-y-3">
+          ${all.length ? all.map(rec => {
+            const items = Array.isArray(rec.items) && rec.items.length ? rec.items : DEFAULT_ONB_ITEMS.map(l => ({ label: l, done: false }));
+            const done = items.filter(i => i.done).length;
+            const pct = Math.round((done / items.length) * 100);
+            return `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-3">
+              <div class="flex flex-wrap justify-between items-start gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-sm">${esc(rec.full_name)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${rec.status === 'Completed' ? 'bg-[#EEF8F2] text-[#05944F] border-[#9AD9B8]' : 'bg-[#FFF9E6] text-[#8A6D1C] border-[#D4AF37]'}">${esc(rec.status)} (${pct}%)</span>
+                  </div>
+                  <div class="text-[11px] text-[#545454] mt-0.5">${esc(rec.role_title)} · ${esc(rec.branch)}${rec.joining_date ? ` · Joining: <strong>${esc(rec.joining_date)}</strong>` : ''}${rec.mentor_name ? ` · Mentor: ${esc(rec.mentor_name)}` : ''}</div>
+                </div>
+                ${profile.role === 'admin' ? `<button type="button" data-ob-del="${esc(rec.id)}" class="ob-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+              </div>
+              <div class="w-full h-2 bg-[#EEEEEE] rounded-full overflow-hidden"><div class="h-full bg-[#05944F] transition-all" style="width:${pct}%"></div></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${items.map((it, idx) => `<label class="flex items-center gap-2 bg-[#F6F6F6] rounded-xl px-3 py-2 cursor-pointer">
+                  <input type="checkbox" class="ob-chk accent-[#05944F]" data-ob-id="${esc(rec.id)}" data-idx="${idx}" ${it.done ? 'checked' : ''} ${canCreate ? '' : 'disabled'}>
+                  <span class="text-[11px] ${it.done ? 'line-through text-[#777]' : 'text-black font-medium'}">${esc(it.label)}</span>
+                </label>`).join('')}
+              </div>
+              ${rec.notes ? `<div class="text-[11px] text-[#545454] bg-[#FAFAFA] rounded-lg px-3 py-2">${esc(rec.notes)}</div>` : ''}
+            </div>`;
+          }).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No onboarding checklists created yet.</div>`}
+        </div>
+      </div>`;
+
+      const form = el.querySelector('#ob-form');
+      if (form) form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const payload = {
+          full_name: el.querySelector('#ob-name').value.trim(),
+          role_title: el.querySelector('#ob-role').value.trim(),
+          branch: el.querySelector('#ob-branch').value,
+          joining_date: el.querySelector('#ob-date').value,
+          mentor_name: el.querySelector('#ob-mentor').value.trim(),
+          notes: el.querySelector('#ob-notes').value.trim(),
+          items: DEFAULT_ONB_ITEMS.map(l => ({ label: l, done: false })),
+          status: 'In Progress',
+          created_by: profile.id
+        };
+        const { error } = await sb.from('hr_onboarding').insert(payload);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderOnboarding(el); toast('Onboarding checklist created!');
+      });
+
+      el.querySelectorAll('.ob-chk').forEach(chk => chk.addEventListener('change', async () => {
+        const rec = CACHE.onboarding.find(x => x.id === chk.dataset.obId);
+        if (!rec) return;
+        const items = (Array.isArray(rec.items) ? rec.items : DEFAULT_ONB_ITEMS.map(l => ({ label: l, done: false }))).map(x => ({ ...x }));
+        items[Number(chk.dataset.idx)].done = chk.checked;
+        const allDone = items.every(i => i.done);
+        const { error } = await sb.from('hr_onboarding').update({ items, status: allDone ? 'Completed' : 'In Progress' }).eq('id', rec.id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderOnboarding(el); toast(allDone ? 'Onboarding completed!' : 'Checklist updated');
+      }));
+
+      el.querySelectorAll('.ob-del').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('Delete this onboarding checklist?')) return;
+        const { error } = await sb.from('hr_onboarding').delete().eq('id', b.dataset.obDel);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderOnboarding(el); toast('Deleted');
+      }));
+    }
+
+    // =========================================================================
+    // HR OFFER LETTERS + DIRECT A4 PDF GENERATOR (v23-live)
+    // =========================================================================
+    function downloadOfferPDF(o) {
+      if (!window.jspdf || !window.jspdf.jsPDF) return toast('PDF generator not loaded yet — refresh and retry.', true);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      doc.setFillColor(0, 0, 0);
+      doc.rect(0, 0, 210, 34, 'F');
+      doc.setFillColor(212, 175, 55);
+      doc.rect(0, 34, 210, 2, 'F');
+      doc.setTextColor(212, 175, 55);
+      doc.setFontSize(18); doc.setFont('helvetica', 'bold');
+      doc.text('INSPIRE SOLUTION', 16, 16);
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+      doc.text('PhD Research & Academic Advisory Services  |  Official Offer of Employment', 16, 24);
+
+      doc.setTextColor(20, 20, 20);
+      doc.setFontSize(11); doc.setFont('helvetica', 'bold');
+      doc.text('OFFER OF EMPLOYMENT', 16, 49);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      doc.text(`Date: ${todayISO()}`, 155, 49);
+      doc.text(`Dear ${o.candidate_name},`, 16, 61);
+      const intro = doc.splitTextToSize(`We are pleased to offer you the position of ${o.role_title} with Inspire Solution at our ${o.branch} office. We believe your skills and dedication will add significant value to our team.`, 178);
+      doc.text(intro, 16, 70);
+
+      let y = 90;
+      const rows = [
+        ['Position / Designation', o.role_title],
+        ['Branch / Location', o.branch],
+        ['Work Mode', o.work_mode || 'On-site'],
+        ['Reporting To', o.reporting_to || 'Team Leader / HR Manager'],
+        ['Joining Date', o.joining_date || 'To be confirmed'],
+        ['Probation Period', o.probation_period || '3 Months'],
+        ['Monthly Gross CTC', o.salary_monthly ? `INR ${Number(o.salary_monthly).toLocaleString('en-IN')}` : 'As discussed'],
+        ['Annual CTC', o.salary_annual ? `INR ${Number(o.salary_annual).toLocaleString('en-IN')}` : 'As discussed']
+      ];
+      doc.setDrawColor(220, 220, 220);
+      rows.forEach(([k, v], i) => {
+        if (i % 2 === 0) { doc.setFillColor(248, 248, 248); doc.rect(16, y - 5, 178, 9, 'F'); }
+        doc.setFont('helvetica', 'bold'); doc.text(k, 20, y + 1);
+        doc.setFont('helvetica', 'normal'); doc.text(String(v), 90, y + 1);
+        y += 9;
+      });
+
+      y += 8;
+      if (o.notes) {
+        doc.setFont('helvetica', 'bold'); doc.text('Additional Terms & Notes:', 16, y); y += 6;
+        doc.setFont('helvetica', 'normal');
+        const noteLines = doc.splitTextToSize(String(o.notes), 178);
+        doc.text(noteLines, 16, y); y += noteLines.length * 5 + 6;
+      }
+
+      const closeTxt = doc.splitTextToSize('Please confirm your acceptance of this offer by signing and returning a copy before your joining date. We look forward to welcoming you to Inspire Solution.', 178);
+      doc.text(closeTxt, 16, y); y += 22;
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('For Inspire Solution', 16, y);
+      doc.text('Candidate Acceptance', 130, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Authorized Signatory (HR / MD)', 16, y + 14);
+      doc.text('Signature & Date', 130, y + 14);
+
+      doc.save(`Offer_Letter_${String(o.candidate_name || 'Candidate').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+      toast('Offer Letter PDF downloaded!');
+    }
+
+    function renderOffers(el) {
+      const canEdit = profile.role === 'admin' || isHR();
+      const all = CACHE.offers || [];
+      const branchOpts = BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('') + '<option value="All Branches (HQ)">All Branches (HQ)</option>';
+      const statuses = ['Draft', 'Sent', 'Accepted', 'Declined'];
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">HR Offer Management</div>
+            <h3 class="text-xl font-extrabold mt-0.5">Offer Letters &amp; PDF Generator</h3>
+            <p class="text-xs text-neutral-300 mt-0.5">Create offers, download clean A4 Offer Letter PDFs instantly, and track acceptance status.</p>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v23-live</span>
+        </div>
+
+        ${canEdit ? `<form id="of-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <h4 class="font-extrabold text-sm">+ Create New Offer Letter</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <input id="of-name" required placeholder="Candidate Full Name *" class="border rounded-lg px-3 py-2">
+            <input id="of-role" required placeholder="Role / Designation *" class="border rounded-lg px-3 py-2">
+            <select id="of-branch" class="border rounded-lg px-3 py-2 bg-white">${branchOpts}</select>
+            <input id="of-date" type="date" title="Joining Date" class="border rounded-lg px-3 py-2">
+            <input id="of-sal-m" type="number" min="0" placeholder="Monthly Salary (INR)" class="border rounded-lg px-3 py-2">
+            <input id="of-sal-a" type="number" min="0" placeholder="Annual CTC (auto if blank)" class="border rounded-lg px-3 py-2">
+            <input id="of-rep" value="Team Leader / HR Manager" placeholder="Reporting To" class="border rounded-lg px-3 py-2">
+            <select id="of-mode" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="On-site">Work Mode: On-site</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Remote">Remote</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="of-prob" value="3 Months" placeholder="Probation Period" class="border rounded-lg px-3 py-2">
+            <input id="of-notes" placeholder="Additional terms, incentives, or notes..." class="border rounded-lg px-3 py-2 sm:col-span-2">
+          </div>
+          <div class="flex justify-end"><button type="submit" class="bg-black text-[#D4AF37] font-bold px-5 py-2.5 rounded-xl">Save Offer Letter</button></div>
+        </form>` : ''}
+
+        <div class="space-y-2.5">
+          ${all.length ? all.map(o => `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 flex flex-wrap justify-between items-start gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-extrabold text-sm">${esc(o.candidate_name)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${o.status === 'Accepted' ? 'bg-[#EEF8F2] text-[#05944F] border-[#9AD9B8]' : o.status === 'Declined' ? 'bg-[#FFF0EE] text-[#E11900] border-[#F5B5AC]' : 'bg-[#FFF9E6] text-[#8A6D1C] border-[#D4AF37]'}">${esc(o.status)}</span>
+              </div>
+              <div class="text-[11px] text-[#545454] mt-0.5"><strong>${esc(o.role_title)}</strong> · ${esc(o.branch)} · ${esc(o.work_mode || 'On-site')}</div>
+              <div class="text-[11px] text-[#545454] mt-0.5">Monthly: <strong>${fmtINR(o.salary_monthly)}</strong> · Annual: <strong>${fmtINR(o.salary_annual)}</strong>${o.joining_date ? ` · Joining: ${esc(o.joining_date)}` : ''}</div>
+              ${o.notes ? `<div class="text-[11px] text-[#333] bg-[#F6F6F6] rounded-lg px-2.5 py-1.5 mt-1.5">${esc(o.notes)}</div>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-of-pdf="${esc(o.id)}" class="of-pdf bg-[#FFF9E6] border border-[#D4AF37] text-[#8A6D1C] font-bold px-3 py-1.5 rounded-lg text-[11px]">Download PDF ⬇</button>
+              ${canEdit ? `<select data-of-id="${esc(o.id)}" class="of-st border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
+                ${statuses.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              ${profile.role === 'admin' ? `<button type="button" data-of-del="${esc(o.id)}" class="of-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
+            </div>
+          </div>`).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No offer letters created yet.</div>`}
+        </div>
+      </div>`;
+
+      const form = el.querySelector('#of-form');
+      if (form) form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const sm = Number(el.querySelector('#of-sal-m').value || 0);
+        const sa = Number(el.querySelector('#of-sal-a').value || 0) || (sm * 12);
+        const payload = {
+          candidate_name: el.querySelector('#of-name').value.trim(),
+          role_title: el.querySelector('#of-role').value.trim(),
+          branch: el.querySelector('#of-branch').value,
+          joining_date: el.querySelector('#of-date').value,
+          salary_monthly: sm,
+          salary_annual: sa,
+          reporting_to: el.querySelector('#of-rep').value.trim(),
+          work_mode: el.querySelector('#of-mode').value,
+          probation_period: el.querySelector('#of-prob').value.trim(),
+          notes: el.querySelector('#of-notes').value.trim(),
+          status: 'Draft',
+          created_by: profile.id
+        };
+        const { error } = await sb.from('hr_offer_letters').insert(payload);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderOffers(el); toast('Offer letter saved!');
+      });
+
+      el.querySelectorAll('.of-pdf').forEach(b => b.addEventListener('click', () => {
+        const o = CACHE.offers.find(x => x.id === b.dataset.ofPdf);
+        if (o) downloadOfferPDF(o);
+      }));
+      el.querySelectorAll('.of-st').forEach(s => s.addEventListener('change', async () => {
+        const { error } = await sb.from('hr_offer_letters').update({ status: s.value }).eq('id', s.dataset.ofId);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderOffers(el); toast('Status updated!');
+      }));
+      el.querySelectorAll('.of-del').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('Delete this offer letter record?')) return;
+        const { error } = await sb.from('hr_offer_letters').delete().eq('id', b.dataset.ofDel);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderOffers(el); toast('Deleted');
+      }));
+    }
+
+    // =========================================================================
+    // HR LEAVE & WFH MANAGEMENT (v23-live)
+    // =========================================================================
+    function renderLeaves(el) {
+      const canApprove = profile.role === 'admin' || isHR() || isTL();
+      const myBranch = profile.branch || 'Palakkad Branch';
+      const all = (CACHE.leaves || []).filter(l =>
+        profile.role === 'admin' || isHR() || isAcc() || (isTL() && (l.branch || 'Palakkad Branch') === myBranch) || l.profile_id === profile.id
+      );
+      const pendCnt = all.filter(l => l.status === 'Pending').length;
+      const appCnt = all.filter(l => l.status === 'Approved').length;
+      const types = ['Casual Leave', 'Sick Leave', 'Earned Leave', 'Work From Home', 'Emergency Leave', 'Unpaid Leave'];
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">HR Leave &amp; Attendance</div>
+            <h3 class="text-xl font-extrabold mt-0.5">${canApprove ? 'Leave Management &amp; Approvals' : 'Apply for Leave / WFH'}</h3>
+            <p class="text-xs text-neutral-300 mt-0.5">${canApprove ? 'Review and approve/reject leave & WFH requests with remarks.' : 'Submit leave or WFH requests and track approval status.'}</p>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v23-live</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Total</div><div class="text-2xl font-extrabold mt-1">${all.length}</div></div>
+          <div class="bg-white rounded-2xl border border-[#F5B5AC] p-4"><div class="text-[10px] font-bold uppercase text-[#E11900]">Pending</div><div class="text-2xl font-extrabold mt-1 text-[#E11900]">${pendCnt}</div></div>
+          <div class="bg-white rounded-2xl border border-[#9AD9B8] p-4"><div class="text-[10px] font-bold uppercase text-[#05944F]">Approved</div><div class="text-2xl font-extrabold mt-1 text-[#05944F]">${appCnt}</div></div>
+        </div>
+
+        <form id="lv-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <h4 class="font-extrabold text-sm">+ Apply for Leave / Work From Home</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <select id="lv-type" class="border rounded-lg px-3 py-2 bg-white font-semibold">
+              ${types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+            </select>
+            <input id="lv-start" type="date" required value="${todayISO()}" class="border rounded-lg px-3 py-2">
+            <input id="lv-end" type="date" required value="${todayISO()}" class="border rounded-lg px-3 py-2">
+            <input id="lv-days" type="number" step="0.5" min="0.5" value="1" placeholder="Days" class="border rounded-lg px-3 py-2">
+          </div>
+          <input id="lv-reason" required placeholder="Reason for leave / WFH..." class="w-full border rounded-lg px-3 py-2">
+          <div class="flex justify-end"><button type="submit" class="bg-black text-[#D4AF37] font-bold px-5 py-2.5 rounded-xl">Submit Request</button></div>
+        </form>
+
+        <div class="space-y-2.5">
+          ${all.length ? all.map(l => {
+            const cls = l.status === 'Approved' ? 'bg-[#EEF8F2] text-[#05944F] border-[#9AD9B8]' : l.status === 'Rejected' || l.status === 'Cancelled' ? 'bg-[#FFF0EE] text-[#E11900] border-[#F5B5AC]' : 'bg-[#FFF9E6] text-[#8A6D1C] border-[#D4AF37]';
+            const isOwn = l.profile_id === profile.id;
+            return `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2">
+              <div class="flex flex-wrap justify-between items-start gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-sm">${esc(l.applicant_name || 'Staff')}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black text-[#D4AF37]">${esc(l.leave_type)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${cls}">${esc(l.status)}</span>
+                  </div>
+                  <div class="text-[11px] text-[#545454] mt-0.5">${esc(l.applicant_role || '')} · ${esc(l.branch || '')} · <strong>${esc(l.start_date)}</strong> to <strong>${esc(l.end_date)}</strong> (${esc(l.days_count)} day${Number(l.days_count) === 1 ? '' : 's'})</div>
+                </div>
+                ${profile.role === 'admin' ? `<button type="button" data-lv-del="${esc(l.id)}" class="lv-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+              </div>
+              <div class="bg-[#F6F6F6] rounded-xl px-3 py-2 text-[11px]">${esc(l.reason)}</div>
+              ${l.reviewer_note ? `<div class="text-[11px] text-[#545454]"><strong>${esc(l.reviewer_name || 'Reviewer')}:</strong> ${esc(l.reviewer_note)}</div>` : ''}
+              ${canApprove && l.status === 'Pending' && !isOwn ? `<div class="flex flex-wrap gap-2 items-center pt-1">
+                <input data-lv-note="${esc(l.id)}" placeholder="Approval / rejection note (optional)" class="border rounded-lg px-3 py-1.5 text-xs flex-1 min-w-[180px]">
+                <button type="button" data-lv-act="${esc(l.id)}|Approved" class="lv-act bg-[#05944F] text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Approve</button>
+                <button type="button" data-lv-act="${esc(l.id)}|Rejected" class="lv-act bg-[#E11900] text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Reject</button>
+              </div>` : ''}
+            </div>`;
+          }).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No leave requests yet.</div>`}
+        </div>
+      </div>`;
+
+      const form = el.querySelector('#lv-form');
+      if (form) form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const payload = {
+          profile_id: profile.id,
+          applicant_name: profile.full_name,
+          applicant_role: roleLabelShort(profile.role),
+          branch: profile.branch || 'Palakkad Branch',
+          leave_type: el.querySelector('#lv-type').value,
+          start_date: el.querySelector('#lv-start').value,
+          end_date: el.querySelector('#lv-end').value,
+          days_count: Number(el.querySelector('#lv-days').value || 1),
+          reason: el.querySelector('#lv-reason').value.trim(),
+          status: 'Pending'
+        };
+        const { error } = await sb.from('hr_leaves').insert(payload);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderLeaves(el); toast('Leave request submitted!');
+      });
+
+      el.querySelectorAll('.lv-act').forEach(b => b.addEventListener('click', async () => {
+        const [id, status] = b.dataset.lvAct.split('|');
+        const note = el.querySelector(`[data-lv-note="${id}"]`)?.value.trim() || '';
+        const { error } = await sb.from('hr_leaves').update({ status, reviewer_name: profile.full_name, reviewer_note: note }).eq('id', id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderLeaves(el); toast(`Request ${status}!`);
+      }));
+
+      el.querySelectorAll('.lv-del').forEach(b => b.addEventListener('click', async () => {
+        const { error } = await sb.from('hr_leaves').delete().eq('id', b.dataset.lvDel);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderLeaves(el); toast('Request cancelled');
+      }));
+    }
+
+    // =========================================================================
+    // CLIENT FINAL BILLS / INVOICES & PDF GENERATOR (v23-live)
+    // =========================================================================
+    function fmtBillMoney(val, cur) {
+      const n = Number(val || 0);
+      if (cur === 'USD') return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return 'INR ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtBillUI(val, cur) {
+      const n = Number(val || 0);
+      if (cur === 'USD') return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function downloadBillPDF(b) {
+      if (!window.jspdf || !window.jspdf.jsPDF) return toast('PDF generator not loaded — refresh and retry.', true);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const cur = b.currency || 'INR';
+
+      // Header band
+      doc.setFillColor(0, 0, 0);
+      doc.rect(0, 0, 210, 36, 'F');
+      doc.setFillColor(212, 175, 55);
+      doc.rect(0, 36, 210, 2.2, 'F');
+
+      doc.setTextColor(212, 175, 55);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(19);
+      doc.text('INSPIRE SOLUTION', 15, 16);
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      doc.text('PhD Research & Academic Advisory Services', 15, 23);
+      doc.text(`Branch: ${b.branch || 'Palakkad Branch'}`, 15, 29);
+
+      doc.setTextColor(212, 175, 55);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+      doc.text('FINAL INVOICE / BILL', 195, 16, { align: 'right' });
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      doc.text(`Bill No: ${b.bill_no}`, 195, 23, { align: 'right' });
+      doc.text(`Date: ${b.bill_date}`, 195, 29, { align: 'right' });
+
+      // Status stamp
+      if (b.status === 'Paid') {
+        doc.setDrawColor(5, 148, 79); doc.setLineWidth(0.8);
+        doc.rect(162, 44, 33, 10);
+        doc.setTextColor(5, 148, 79);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+        doc.text('PAID', 178.5, 50.8, { align: 'center' });
+      } else {
+        doc.setDrawColor(138, 109, 28); doc.setLineWidth(0.6);
+        doc.rect(152, 44, 43, 10);
+        doc.setTextColor(138, 109, 28);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+        doc.text(String(b.status || 'Unpaid').toUpperCase(), 173.5, 50.6, { align: 'center' });
+      }
+
+      // Bill To
+      doc.setTextColor(90, 90, 90);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+      doc.text('BILLED TO', 15, 48);
+      doc.setTextColor(20, 20, 20);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+      doc.text(String(b.client_name || ''), 15, 55);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      let cy = 61;
+      if (b.work_id) { doc.text(`Work ID: ${b.work_id}`, 15, cy); cy += 5; }
+      if (b.client_phone) { doc.text(`Phone: ${b.client_phone}`, 15, cy); cy += 5; }
+      if (b.client_email) { doc.text(`Email: ${b.client_email}`, 15, cy); cy += 5; }
+
+      // Items table
+      let y = Math.max(cy + 8, 82);
+      doc.setFillColor(20, 20, 20);
+      doc.rect(15, y, 180, 9, 'F');
+      doc.setTextColor(212, 175, 55);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+      doc.text('#', 19, y + 6);
+      doc.text('Service / Description', 28, y + 6);
+      doc.text('Qty', 128, y + 6, { align: 'right' });
+      doc.text('Rate', 160, y + 6, { align: 'right' });
+      doc.text('Amount', 191, y + 6, { align: 'right' });
+      y += 9;
+
+      const items = Array.isArray(b.items) ? b.items : [];
+      doc.setTextColor(20, 20, 20); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+      items.forEach((it, idx) => {
+        const descLines = doc.splitTextToSize(String(it.desc || 'Service'), 90);
+        const rowH = Math.max(8, descLines.length * 4.8 + 3);
+        if (y + rowH > 235) { doc.addPage(); y = 20; }
+        if (idx % 2 === 1) { doc.setFillColor(248, 248, 248); doc.rect(15, y, 180, rowH, 'F'); }
+        const qty = Number(it.qty || 1);
+        const rate = Number(it.rate || 0);
+        const amt = qty * rate;
+        doc.text(String(idx + 1), 19, y + 5.5);
+        doc.text(descLines, 28, y + 5.5);
+        doc.text(String(qty), 128, y + 5.5, { align: 'right' });
+        doc.text(fmtBillMoney(rate, cur), 160, y + 5.5, { align: 'right' });
+        doc.setFont('helvetica', 'bold');
+        doc.text(fmtBillMoney(amt, cur), 191, y + 5.5, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setDrawColor(230, 230, 230); doc.setLineWidth(0.2);
+        doc.line(15, y + rowH, 195, y + rowH);
+        y += rowH;
+      });
+
+      // Totals box
+      y += 6;
+      const drawTot = (label, val, bold = false, bg = false, color = [20, 20, 20]) => {
+        if (bg) { doc.setFillColor(245, 245, 245); doc.rect(112, y - 4, 83, 8, 'F'); }
+        doc.setTextColor(color[0], color[1], color[2]);
+        doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(bold ? 10 : 9);
+        doc.text(label, 116, y + 1.5);
+        doc.text(val, 191, y + 1.5, { align: 'right' });
+        y += 7.5;
+      };
+      drawTot('Subtotal', fmtBillMoney(b.subtotal, cur));
+      if (Number(b.discount || 0) > 0) drawTot('Discount', '- ' + fmtBillMoney(b.discount, cur));
+      if (Number(b.tax_pct || 0) > 0) drawTot(`Tax / GST (${b.tax_pct}%)`, fmtBillMoney(b.tax_amount, cur));
+      drawTot('Grand Total', fmtBillMoney(b.total_amount, cur), true, true);
+      if (Number(b.paid_amount || 0) > 0) drawTot('Paid / Advance', '- ' + fmtBillMoney(b.paid_amount, cur), false, false, [5, 148, 79]);
+      const bal = Number(b.balance_due || 0);
+      drawTot('Balance Due', fmtBillMoney(bal, cur), true, true, bal > 0 ? [225, 25, 0] : [5, 148, 79]);
+
+      // Payment / Bank details from CACHE.bank
+      y += 6;
+      const bk = CACHE.bank || {};
+      if (bk.account_no || bk.upi_id || bk.bank_name) {
+        doc.setFillColor(255, 249, 230);
+        doc.setDrawColor(212, 175, 55); doc.setLineWidth(0.4);
+        doc.rect(15, y, 180, 26, 'FD');
+        doc.setTextColor(138, 109, 28);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+        doc.text('PAYMENT / BANK DETAILS', 19, y + 6);
+        doc.setTextColor(30, 30, 30);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+        let by = y + 11.5;
+        if (bk.account_name || bk.bank_name) { doc.text(`Account: ${bk.account_name || ''}  |  Bank: ${bk.bank_name || ''}`, 19, by); by += 5; }
+        if (bk.account_no || bk.ifsc) { doc.text(`A/C No: ${bk.account_no || ''}  |  IFSC: ${bk.ifsc || ''}`, 19, by); by += 5; }
+        if (bk.upi_id) { doc.text(`UPI ID: ${bk.upi_id}`, 19, by); }
+        y += 32;
+      }
+
+      if (b.notes) {
+        doc.setTextColor(60, 60, 60);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+        doc.text('Notes / Terms:', 15, y); y += 5;
+        doc.setFont('helvetica', 'normal');
+        const nl = doc.splitTextToSize(String(b.notes), 180);
+        doc.text(nl, 15, y); y += nl.length * 4.5 + 8;
+      }
+
+      // Signatory footer
+      const fy = Math.max(y + 10, 262);
+      doc.setDrawColor(210, 210, 210); doc.setLineWidth(0.3);
+      doc.line(15, fy, 195, fy);
+      doc.setTextColor(60, 60, 60);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+      doc.text('This is a computer-generated invoice from Inspire Solution.', 15, fy + 6);
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(20, 20, 20);
+      doc.text('Authorized Signatory', 195, fy + 6, { align: 'right' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+      doc.text('Inspire Solution — Accounts & MD', 195, fy + 10.5, { align: 'right' });
+
+      const fname = `Bill_${String(b.bill_no || 'INV').replace(/[^a-zA-Z0-9_-]/g, '_')}_${String(b.client_name || 'Client').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+      doc.save(fname);
+      toast('Client Bill PDF downloaded!');
+    }
+
+    function renderBills(el) {
+      const canEdit = profile.role === 'admin' || isAcc() || isHR();
+      const isClient = profile.role === 'client';
+      const myBranch = profile.branch || 'Palakkad Branch';
+      const all = (CACHE.bills || []).filter(b =>
+        canEdit || (isTL() && (b.branch || 'Palakkad Branch') === myBranch) || (isClient && b.client_id === profile.id)
+      );
+
+      const totalBilled = all.reduce((s, b) => s + Number(b.total_amount || 0), 0);
+      const totalCollected = all.reduce((s, b) => s + Number(b.paid_amount || 0), 0);
+      const totalBalance = all.reduce((s, b) => s + Number(b.balance_due || 0), 0);
+      const nextNo = `INV-${new Date().getFullYear()}-${String((CACHE.bills?.length || 0) + 1).padStart(3, '0')}`;
+      const branchOpts = BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+      const clientProfiles = CACHE.profiles.filter(p => p.role === 'client');
+      const workOpts = CACHE.work.map(w => `<option value="${esc(w.work_id || w.id)}" data-name="${esc(w.client_name || '')}" data-svc="${esc(w.service_name || w.service_id || '')}" data-amt="${esc(w.total_fee || w.amount || 0)}" data-cid="${esc(w.client_id || '')}">${esc(w.work_id || '')} — ${esc(w.client_name || 'Client')}</option>`).join('');
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">${isClient ? 'My Invoices &amp; Receipts' : 'Client Billing &amp; Invoicing'}</div>
+            <h3 class="text-xl font-extrabold mt-0.5">${isClient ? 'My Bills &amp; PDF Downloads' : 'Final Bill Generator (A4 PDF)'}</h3>
+            <p class="text-xs text-neutral-300 mt-0.5">${isClient ? 'View and download official invoices issued by Inspire Solution.' : 'Generate itemized final bills with discount, GST, advance paid &amp; instant client PDF download.'}</p>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v23-live</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Total Bills</div><div class="text-2xl font-extrabold mt-1">${all.length}</div></div>
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Total Billed</div><div class="text-xl font-extrabold mt-1">${fmtINR(totalBilled)}</div></div>
+          <div class="bg-white rounded-2xl border border-[#9AD9B8] p-4"><div class="text-[10px] font-bold uppercase text-[#05944F]">Collected</div><div class="text-xl font-extrabold mt-1 text-[#05944F]">${fmtINR(totalCollected)}</div></div>
+          <div class="bg-white rounded-2xl border border-[#F5B5AC] p-4"><div class="text-[10px] font-bold uppercase text-[#E11900]">Balance Due</div><div class="text-xl font-extrabold mt-1 text-[#E11900]">${fmtINR(totalBalance)}</div></div>
+        </div>
+
+        ${canEdit ? `<form id="bl-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h4 class="font-extrabold text-sm">+ Create Final Client Bill / Invoice</h4>
+            <span class="text-[10px] font-bold text-[#8A6D1C] bg-[#FFF9E6] border border-[#D4AF37] px-2.5 py-1 rounded-full">Auto PDF Ready</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <input id="bl-no" required value="${esc(nextNo)}" placeholder="Bill Number *" class="border rounded-lg px-3 py-2 font-mono font-bold">
+            <input id="bl-date" type="date" required value="${todayISO()}" class="border rounded-lg px-3 py-2">
+            <select id="bl-work" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="">Link Work ID (optional auto-fill)</option>
+              ${workOpts}
+            </select>
+            <select id="bl-cur" class="border rounded-lg px-3 py-2 bg-white font-bold">
+              <option value="INR">Currency: INR (₹)</option>
+              <option value="USD">Currency: USD ($)</option>
+            </select>
+            <input id="bl-cname" required placeholder="Client Full Name *" class="border rounded-lg px-3 py-2">
+            <input id="bl-cphone" placeholder="Client Phone / WhatsApp" class="border rounded-lg px-3 py-2">
+            <input id="bl-cemail" type="email" placeholder="Client Email" class="border rounded-lg px-3 py-2">
+            <select id="bl-branch" class="border rounded-lg px-3 py-2 bg-white">${branchOpts}</select>
+            ${clientProfiles.length ? `<select id="bl-cid" class="border rounded-lg px-3 py-2 bg-white sm:col-span-2">
+              <option value="">Link Client Portal Login (so client sees bill)</option>
+              ${clientProfiles.map(c => `<option value="${esc(c.id)}">${esc(c.full_name)} (${esc(c.login_code || 'CLIENT')})</option>`).join('')}
+            </select>` : ''}
+            <select id="bl-mode" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="Bank Transfer / UPI">Bank Transfer / UPI</option>
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+              <option value="International Wire">International Wire</option>
+            </select>
+            <select id="bl-status" class="border rounded-lg px-3 py-2 bg-white font-semibold">
+              <option value="Unpaid">Status: Unpaid</option>
+              <option value="Partially Paid">Partially Paid</option>
+              <option value="Paid">Paid (PAID Stamp)</option>
+              <option value="Draft">Draft</option>
+            </select>
+          </div>
+
+          <div class="border border-[#E2E2E2] rounded-xl p-3 space-y-2 bg-[#FAFAFA]">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-[11px] uppercase text-[#545454]">Bill Line Items</span>
+              <button type="button" id="bl-add-item" class="bg-black text-[#D4AF37] font-bold px-2.5 py-1 rounded-lg text-[10px]">+ Add Row</button>
+            </div>
+            <div id="bl-items-wrap" class="space-y-2">
+              <div class="bl-item-row grid grid-cols-12 gap-1.5 items-center">
+                <input class="bl-desc col-span-6 border rounded-lg px-2.5 py-1.5 bg-white" placeholder="Service / Deliverable description *" required>
+                <input class="bl-qty col-span-2 border rounded-lg px-2 py-1.5 bg-white text-right" type="number" min="1" step="1" value="1" placeholder="Qty">
+                <input class="bl-rate col-span-3 border rounded-lg px-2 py-1.5 bg-white text-right" type="number" min="0" step="0.01" value="0" placeholder="Rate">
+                <button type="button" class="bl-rm-item col-span-1 text-[#E11900] font-bold text-center">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-2 items-end">
+            <label class="text-[10px] font-bold uppercase text-[#545454]">Discount
+              <input id="bl-disc" type="number" min="0" step="0.01" value="0" class="bl-calc mt-1 w-full border rounded-lg px-2.5 py-1.5 text-xs text-black font-bold">
+            </label>
+            <label class="text-[10px] font-bold uppercase text-[#545454]">GST / Tax (%)
+              <input id="bl-tax" type="number" min="0" max="50" step="0.5" value="0" class="bl-calc mt-1 w-full border rounded-lg px-2.5 py-1.5 text-xs text-black font-bold">
+            </label>
+            <label class="text-[10px] font-bold uppercase text-[#545454]">Paid / Advance
+              <input id="bl-paid" type="number" min="0" step="0.01" value="0" class="bl-calc mt-1 w-full border rounded-lg px-2.5 py-1.5 text-xs text-black font-bold">
+            </label>
+            <div class="bg-[#FFF9E6] border border-[#D4AF37] rounded-xl px-3 py-2 text-right col-span-2">
+              <div class="text-[10px] font-bold text-[#8A6D1C]">TOTAL: <span id="bl-tot-prev">₹0.00</span></div>
+              <div class="text-[11px] font-extrabold text-black">BALANCE DUE: <span id="bl-bal-prev">₹0.00</span></div>
+            </div>
+          </div>
+
+          <input id="bl-notes" placeholder="Notes / thank-you message / payment terms shown on PDF..." class="w-full border rounded-lg px-3 py-2">
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="submit" class="bg-black text-[#D4AF37] font-bold px-5 py-2.5 rounded-xl">Save Bill &amp; Download PDF</button>
+          </div>
+        </form>` : ''}
+
+        <div class="space-y-2.5">
+          ${all.length ? all.map(b => {
+            const cls = b.status === 'Paid' ? 'bg-[#EEF8F2] text-[#05944F] border-[#9AD9B8]' : b.status === 'Partially Paid' ? 'bg-[#FFF9E6] text-[#8A6D1C] border-[#D4AF37]' : b.status === 'Draft' ? 'bg-[#F6F6F6] text-[#545454] border-[#E2E2E2]' : 'bg-[#FFF0EE] text-[#E11900] border-[#F5B5AC]';
+            return `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 flex flex-wrap justify-between items-start gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono font-extrabold text-xs bg-black text-[#D4AF37] px-2 py-0.5 rounded">${esc(b.bill_no)}</span>
+                  <span class="font-extrabold text-sm">${esc(b.client_name)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${cls}">${esc(b.status)}</span>
+                </div>
+                <div class="text-[11px] text-[#545454] mt-0.5">Date: <strong>${esc(b.bill_date)}</strong> · ${esc(b.branch || '')}${b.work_id ? ` · Work: ${esc(b.work_id)}` : ''} · ${esc(b.payment_mode || '')}</div>
+                <div class="text-[11px] mt-1">Total: <strong>${fmtBillUI(b.total_amount, b.currency)}</strong> · Paid: <strong class="text-[#05944F]">${fmtBillUI(b.paid_amount, b.currency)}</strong> · Balance: <strong class="${Number(b.balance_due) > 0 ? 'text-[#E11900]' : 'text-[#05944F]'}">${fmtBillUI(b.balance_due, b.currency)}</strong></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-bl-pdf="${esc(b.id)}" class="bl-pdf bg-[#FFF9E6] border border-[#D4AF37] text-[#8A6D1C] font-bold px-3 py-1.5 rounded-lg text-[11px]">Download PDF ⬇</button>
+                ${canEdit ? `<select data-bl-st="${esc(b.id)}" class="bl-st border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
+                  ${['Draft','Unpaid','Partially Paid','Paid'].map(s => `<option value="${s}" ${b.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+                ${profile.role === 'admin' ? `<button type="button" data-bl-del="${esc(b.id)}" class="bl-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
+              </div>
+            </div>`;
+          }).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No client bills generated yet.</div>`}
+        </div>
+      </div>`;
+
+      const computeTotals = () => {
+        const rows = Array.from(el.querySelectorAll('.bl-item-row'));
+        const items = rows.map(r => ({
+          desc: r.querySelector('.bl-desc')?.value.trim() || '',
+          qty: Number(r.querySelector('.bl-qty')?.value || 1),
+          rate: Number(r.querySelector('.bl-rate')?.value || 0)
+        }));
+        const subtotal = items.reduce((s, i) => s + (i.qty * i.rate), 0);
+        const disc = Number(el.querySelector('#bl-disc')?.value || 0);
+        const taxPct = Number(el.querySelector('#bl-tax')?.value || 0);
+        const taxable = Math.max(0, subtotal - disc);
+        const taxAmt = (taxable * taxPct) / 100;
+        const total = taxable + taxAmt;
+        const paid = Number(el.querySelector('#bl-paid')?.value || 0);
+        const bal = Math.max(0, total - paid);
+        const cur = el.querySelector('#bl-cur')?.value || 'INR';
+        const tp = el.querySelector('#bl-tot-prev');
+        const bp = el.querySelector('#bl-bal-prev');
+        if (tp) tp.textContent = fmtBillUI(total, cur);
+        if (bp) bp.textContent = fmtBillUI(bal, cur);
+        return { items, subtotal, disc, taxPct, taxAmt, total, paid, bal, cur };
+      };
+
+      const wireRows = () => {
+        el.querySelectorAll('.bl-desc,.bl-qty,.bl-rate,.bl-calc,#bl-cur').forEach(inp => inp.oninput = computeTotals);
+        el.querySelectorAll('.bl-rm-item').forEach(btn => btn.onclick = () => {
+          const rows = el.querySelectorAll('.bl-item-row');
+          if (rows.length <= 1) return;
+          btn.closest('.bl-item-row').remove();
+          computeTotals();
+        });
+      };
+      wireRows();
+
+      const addBtn = el.querySelector('#bl-add-item');
+      if (addBtn) addBtn.addEventListener('click', () => {
+        const wrap = el.querySelector('#bl-items-wrap');
+        const div = document.createElement('div');
+        div.className = 'bl-item-row grid grid-cols-12 gap-1.5 items-center';
+        div.innerHTML = `<input class="bl-desc col-span-6 border rounded-lg px-2.5 py-1.5 bg-white" placeholder="Service / Deliverable description *" required>
+          <input class="bl-qty col-span-2 border rounded-lg px-2 py-1.5 bg-white text-right" type="number" min="1" step="1" value="1">
+          <input class="bl-rate col-span-3 border rounded-lg px-2 py-1.5 bg-white text-right" type="number" min="0" step="0.01" value="0">
+          <button type="button" class="bl-rm-item col-span-1 text-[#E11900] font-bold text-center">✕</button>`;
+        wrap.appendChild(div);
+        wireRows();
+      });
+
+      const workSel = el.querySelector('#bl-work');
+      if (workSel) workSel.addEventListener('change', () => {
+        const opt = workSel.options[workSel.selectedIndex];
+        if (!opt || !opt.value) return;
+        if (opt.dataset.name) el.querySelector('#bl-cname').value = opt.dataset.name;
+        const cidSel = el.querySelector('#bl-cid');
+        if (cidSel && opt.dataset.cid) cidSel.value = opt.dataset.cid;
+        const firstDesc = el.querySelector('.bl-item-row .bl-desc');
+        const firstRate = el.querySelector('.bl-item-row .bl-rate');
+        if (firstDesc && opt.dataset.svc && !firstDesc.value) firstDesc.value = opt.dataset.svc;
+        if (firstRate && Number(opt.dataset.amt || 0) > 0 && Number(firstRate.value || 0) === 0) firstRate.value = opt.dataset.amt;
+        computeTotals();
+      });
+
+      const form = el.querySelector('#bl-form');
+      if (form) form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const t = computeTotals();
+        const payload = {
+          bill_no: el.querySelector('#bl-no').value.trim(),
+          bill_date: el.querySelector('#bl-date').value,
+          work_id: el.querySelector('#bl-work')?.value || '',
+          client_id: el.querySelector('#bl-cid')?.value || null,
+          client_name: el.querySelector('#bl-cname').value.trim(),
+          client_phone: el.querySelector('#bl-cphone').value.trim(),
+          client_email: el.querySelector('#bl-cemail').value.trim(),
+          branch: el.querySelector('#bl-branch').value,
+          currency: t.cur,
+          items: t.items,
+          subtotal: t.subtotal,
+          discount: t.disc,
+          tax_pct: t.taxPct,
+          tax_amount: t.taxAmt,
+          total_amount: t.total,
+          paid_amount: t.paid,
+          balance_due: t.bal,
+          status: t.bal <= 0 && t.total > 0 ? 'Paid' : el.querySelector('#bl-status').value,
+          payment_mode: el.querySelector('#bl-mode').value,
+          notes: el.querySelector('#bl-notes').value.trim(),
+          created_by: profile.id
+        };
+        const { error } = await sb.from('client_bills').insert(payload);
+        if (error) return toast(error.message, true);
+        downloadBillPDF(payload);
+        await loadRoleData(); renderBills(el);
+      });
+
+      el.querySelectorAll('.bl-pdf').forEach(b => b.addEventListener('click', () => {
+        const bill = CACHE.bills.find(x => x.id === b.dataset.blPdf);
+        if (bill) downloadBillPDF(bill);
+      }));
+      el.querySelectorAll('.bl-st').forEach(s => s.addEventListener('change', async () => {
+        const bill = CACHE.bills.find(x => x.id === s.dataset.blSt);
+        const upd = { status: s.value };
+        if (s.value === 'Paid' && bill) { upd.paid_amount = bill.total_amount; upd.balance_due = 0; }
+        const { error } = await sb.from('client_bills').update(upd).eq('id', s.dataset.blSt);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderBills(el); toast('Bill status updated!');
+      }));
+      el.querySelectorAll('.bl-del').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('Delete this bill?')) return;
+        const { error } = await sb.from('client_bills').delete().eq('id', b.dataset.blDel);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderBills(el); toast('Bill deleted');
       }));
     }
 
