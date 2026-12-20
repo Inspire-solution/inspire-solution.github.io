@@ -1,7 +1,10 @@
-# Inspire Solution PhD Portal (v10-live)
+# Inspire Solution PhD Portal (v11-live)
 
 Permanent Live Portal Package for GitHub Pages (`inspire-solution.github.io`).
 
-## Changes in v10-live
-- Disabled "stay signed in" (`persistSession: false`) and auto-clears any previously saved session token on open.
-- Every refresh or reopen now requires a fresh Username & Password login.
+## Included Files
+- `index.html` (v11-live) — Includes favicon, Apple touch icon, theme-color, and web app manifest.
+- `manifest.json` — Makes Android Chrome show the gold Inspire Solution icon on your home screen.
+- `icon-192.png` & `icon-512.png` — Circle-safe black & gold launcher icons.
+- `training.html` — 7-Day Interactive BDA Training Hub.
+- `roadmap.html` — 7-Day Editorial Training Roadmap.
