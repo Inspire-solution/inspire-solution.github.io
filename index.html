@@ -2085,7 +2085,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isMasterMD ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Staff, Manager, Team Lead or Client Login</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v24-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v25-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. HR01)" class="border rounded-lg px-3 py-2 uppercase">
@@ -2568,7 +2568,7 @@
     }
 
     // =========================================================================
-    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v24-live)
+    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v25-live)
     // =========================================================================
     const HR_STAGES = ['New', 'Screening', 'Interview', 'Selected', 'Offer Sent', 'Hired', 'On Hold', 'Rejected'];
     let hrCandFilterStage = 'ALL';
@@ -2609,7 +2609,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Recruitment &amp; CV Management</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Add new candidates, upload resumes/CVs (PDF, DOC, DOCX), track interview stages &amp; hiring across branches.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v24-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2797,7 +2797,7 @@
     }
 
     // =========================================================================
-    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v24-live)
+    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v25-live)
     // =========================================================================
     let perfRoleFilter = 'ALL';
     let perfBranchFilter = 'ALL';
@@ -2878,7 +2878,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${isTop ? 'Performance Reviews &amp; Scorecards' : isLead ? `${esc(myBranch)} Performance` : esc(profile.full_name)}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${isTop ? 'Evaluate Employees, Team Leaders &amp; Managers with live attendance, task &amp; target metrics.' : isLead ? 'Track and review your branch team members alongside your own scorecard.' : 'Track your attendance, task completion, targets &amp; HR appraisals.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v24-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3094,7 +3094,7 @@
     }
 
     // =========================================================================
-    // HR ONBOARDING CHECKLISTS (v24-live)
+    // HR ONBOARDING CHECKLISTS (v25-live)
     // =========================================================================
     const DEFAULT_ONB_ITEMS = [
       'Offer Letter Signed & Returned',
@@ -3123,7 +3123,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Onboarding Checklists</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Track documents, portal setup, induction, and training progress for every new joiner.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v24-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
         </div>
 
         <div class="grid grid-cols-3 gap-3">
@@ -3213,7 +3213,7 @@
     }
 
     // =========================================================================
-    // HR OFFER LETTERS + DIRECT A4 PDF GENERATOR (v24-live)
+    // HR OFFER LETTERS + DIRECT A4 PDF GENERATOR (v25-live)
     // =========================================================================
     function downloadOfferPDF(o) {
       if (!window.jspdf || !window.jspdf.jsPDF) return toast('PDF generator not loaded yet — refresh and retry.', true);
@@ -3273,7 +3273,7 @@
       doc.text('For Inspire Solution', 16, y);
       doc.text('Candidate Acceptance', 130, y);
       doc.setFont('helvetica', 'normal');
-      doc.text('Inspire Solution Management Department', 16, y + 14);
+      doc.text('Managing Director (MD)', 16, y + 14);
       doc.text('Signature & Date', 130, y + 14);
 
       doc.save(`Offer_Letter_${String(o.candidate_name || 'Candidate').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
@@ -3293,7 +3293,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Offer Letters &amp; PDF Generator</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Create offers, download clean A4 Offer Letter PDFs instantly, and track acceptance status.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v24-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
         </div>
 
         ${canEdit ? `<form id="of-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
@@ -3383,7 +3383,7 @@
     }
 
     // =========================================================================
-    // HR LEAVE & WFH MANAGEMENT (v24-live)
+    // HR LEAVE & WFH MANAGEMENT (v25-live)
     // =========================================================================
     function renderLeaves(el) {
       const canApprove = profile.role === 'admin' || isHR() || isTL();
@@ -3402,7 +3402,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${canApprove ? 'Leave Management &amp; Approvals' : 'Apply for Leave / WFH'}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${canApprove ? 'Review and approve/reject leave & WFH requests with remarks.' : 'Submit leave or WFH requests and track approval status.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v24-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
         </div>
 
         <div class="grid grid-cols-3 gap-3">
@@ -3489,7 +3489,7 @@
     }
 
     // =========================================================================
-    // CLIENT FINAL BILLS / INVOICES & PDF GENERATOR (v24-live)
+    // CLIENT FINAL BILLS / INVOICES & PDF GENERATOR (v25-live)
     // =========================================================================
     function fmtBillMoney(val, cur) {
       const n = Number(val || 0);
@@ -3679,7 +3679,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${isClient ? 'My Bills &amp; PDF Downloads' : 'Final Bill Generator (A4 PDF)'}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${isClient ? 'View and download official invoices issued by Inspire Solution.' : 'Generate itemized final bills with discount, GST, advance paid &amp; instant client PDF download.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v24-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
