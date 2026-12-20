@@ -51,6 +51,16 @@
     @keyframes popIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
     .pop-in { animation: popIn .16s ease-out; }
     input:focus, select:focus, textarea:focus { outline: none; border-color: #000 !important; box-shadow: 0 0 0 2px rgba(0,0,0,.1); }
+  
+    .wa-bg {
+      background-color: #ECE5DD;
+      background-image: radial-gradient(rgba(7, 94, 84, 0.06) 1px, transparent 1px),
+                        radial-gradient(rgba(7, 94, 84, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+    }
+    .wa-bubble-me { background: #DCF8C6; border-radius: 12px 2px 12px 12px; box-shadow: 0 1px 1px rgba(0,0,0,0.08); }
+    .wa-bubble-other { background: #FFFFFF; border-radius: 2px 12px 12px 12px; box-shadow: 0 1px 1px rgba(0,0,0,0.08); }
   </style>
 </head>
 <body class="bg-[#F6F6F6] text-black min-h-screen">
@@ -319,6 +329,7 @@
     document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
     async function doLogout() {
+      stopChatSync();
       await sb.auth.signOut();
       sessionUser = null; profile = null;
       document.getElementById('app-view').classList.add('hidden');
@@ -347,6 +358,7 @@
       { id: 'proofs', label: 'Payment Proofs', icon: 'wallet' },
       { id: 'queries', label: 'Client Queries', icon: 'message-square-warning' },
       { id: 'tasks', label: 'Tasks & Duties', icon: 'check-square' },
+      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'team', label: 'Staff & Attendance', icon: 'users' },
       { id: 'files', label: 'Private Files', icon: 'folder-lock' },
@@ -357,6 +369,7 @@
       { id: 'dashboard', label: 'Home & Punch', icon: 'home' },
       { id: 'work', label: 'My Clients', icon: 'package-check' },
       { id: 'tasks', label: 'My Tasks', icon: 'check-square' },
+      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'queries', label: 'Assigned Queries', icon: 'message-square-warning' },
       { id: 'files', label: 'Upload Docs', icon: 'upload-cloud' },
@@ -390,6 +403,7 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; document.getElementById('mobile-drawer').classList.add('hidden'); renderShell(); }));
 
       const el = document.getElementById('main-content');
+      if (tab !== 'chat') stopChatSync();
       if (tab === 'dashboard') renderDashboard(el);
       else if (tab === 'work') renderWork(el);
       else if (tab === 'proofs') renderProofs(el);
@@ -399,6 +413,7 @@
       else if (tab === 'team') renderTeam(el);
       else if (tab === 'files') renderFiles(el);
       else if (tab === 'settings') renderBankSettings(el);
+      else if (tab === 'chat') renderBranchChat(el);
       else if (tab === 'ai') renderAI(el);
       else if (tab === 'about') el.innerHTML = aboutHTML();
       lucide.createIcons();
@@ -1464,7 +1479,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v13-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v14-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. EMP05)" class="border rounded-lg px-3 py-2 uppercase">
@@ -1693,6 +1708,437 @@
       });
 
       loadVaultList();
+    }
+
+
+    // =========================================================================
+    // BRANCH GROUP CHAT (WHATSAPP-STYLE MESSAGING & MEETINGS)
+    // =========================================================================
+    let chatState = {
+      branch: null,
+      messages: [],
+      replyTo: null,
+      search: '',
+      showSearch: false,
+      showEmoji: false,
+      confirmDelId: null,
+      channel: null,
+      pollTimer: null,
+      loading: false
+    };
+
+    function stopChatSync() {
+      if (chatState.pollTimer) { clearInterval(chatState.pollTimer); chatState.pollTimer = null; }
+      if (chatState.channel) {
+        try { sb.removeChannel(chatState.channel); } catch (e) {}
+        chatState.channel = null;
+      }
+    }
+
+    function getChatBranches() {
+      const myBranch = profile.branch || 'Palakkad Branch';
+      if (profile.role === 'admin') return ['All Branches (HQ)', ...BRANCHES];
+      return [myBranch, 'All Branches (HQ)'];
+    }
+
+    function senderColor(uid, role) {
+      if (role === 'admin') return '#9A7B16';
+      const palette = ['#075E54', '#128C7E', '#1D4ED8', '#7C3AED', '#B45309', '#BE123C', '#0F766E'];
+      let h = 0;
+      const s = String(uid || '');
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return palette[h % palette.length];
+    }
+
+    function fmtChatTime(iso) {
+      try {
+        return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+      } catch { return ''; }
+    }
+
+    function fmtChatDateLabel(iso) {
+      try {
+        const d = new Date(iso);
+        const today = new Date();
+        const yest = new Date(Date.now() - 86400000);
+        if (d.toDateString() === today.toDateString()) return 'Today';
+        if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+        return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      } catch { return ''; }
+    }
+
+    async function fetchBranchMessages(branchName) {
+      const { data, error } = await sb
+        .from('branch_messages')
+        .select('*')
+        .eq('branch', branchName)
+        .order('created_at', { ascending: true })
+        .limit(150);
+      if (error) return { data: [], error };
+      return { data: data || [], error: null };
+    }
+
+    async function renderBranchChat(el) {
+      const isAdm = profile.role === 'admin';
+      const allowed = getChatBranches();
+      if (!chatState.branch || !allowed.includes(chatState.branch)) {
+        chatState.branch = allowed[0];
+      }
+      const curBranch = chatState.branch;
+      const canPost = isAdm || curBranch !== 'All Branches (HQ)';
+      const members = curBranch === 'All Branches (HQ)'
+        ? CACHE.profiles.filter(p => p.role !== 'client')
+        : CACHE.profiles.filter(p => p.role !== 'client' && ((p.branch || 'Palakkad Branch') === curBranch || p.role === 'admin'));
+
+      el.innerHTML = `<div class="space-y-3 text-xs">
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-3 flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase text-[#545454] mr-1">Groups:</span>
+          ${allowed.map(b => `<button type="button" data-cb="${esc(b)}" class="cb-btn px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${b === curBranch ? 'bg-[#075E54] text-white border-[#075E54]' : 'bg-[#F6F6F6] text-black border-[#E2E2E2] hover:bg-[#ECE5DD]'}">${b === 'All Branches (HQ)' ? '📢 All Branches (HQ)' : '💬 ' + esc(b)}</button>`).join('')}
+        </div>
+
+        <div class="rounded-2xl overflow-hidden border border-[#CCCCCC] shadow-sm flex flex-col" style="height: calc(100vh - 235px); min-height: 460px;">
+          <!-- WhatsApp Top Header -->
+          <div class="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-[#128C7E] border-2 border-[#25D366] flex items-center justify-center font-extrabold text-sm shrink-0">${curBranch === 'All Branches (HQ)' ? 'HQ' : esc(curBranch.slice(0,2).toUpperCase())}</div>
+              <div class="min-w-0">
+                <div class="font-extrabold text-sm truncate">${esc(curBranch)}</div>
+                <div class="text-[10px] text-white/80 truncate flex items-center gap-1.5">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#25D366]"></span>
+                  <span>${members.length} member${members.length === 1 ? '' : 's'} · ${members.slice(0, 4).map(m => esc(m.full_name.split(' ')[0])).join(', ')}${members.length > 4 ? ' +' + (members.length - 4) : ''}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${canPost ? `<button type="button" id="wa-meet-btn" class="bg-[#25D366] hover:bg-[#20bd5a] text-black font-extrabold text-[11px] px-3 py-1.5 rounded-full inline-flex items-center gap-1">📅 Meeting</button>` : ''}
+              <button type="button" id="wa-search-toggle" title="Search messages" class="p-2 rounded-full hover:bg-white/15">🔍</button>
+              <button type="button" id="wa-refresh-btn" title="Refresh chat" class="p-2 rounded-full hover:bg-white/15">↻</button>
+            </div>
+          </div>
+
+          <!-- Search Bar (Toggleable) -->
+          <div id="wa-search-bar" class="${chatState.showSearch ? '' : 'hidden'} bg-[#F0F2F5] px-3 py-2 border-b border-[#D9D9D9] flex items-center gap-2 shrink-0">
+            <input id="wa-search-inp" value="${esc(chatState.search)}" placeholder="Search messages or meetings in ${esc(curBranch)}..." class="flex-1 bg-white border border-[#D9D9D9] rounded-full px-3.5 py-1.5 text-xs">
+            <button type="button" id="wa-search-clear" class="text-[11px] font-bold text-[#545454] px-2">Clear</button>
+          </div>
+
+          <!-- Pinned Message Bar -->
+          <div id="wa-pin-bar" class="hidden bg-[#FFFDF2] border-b border-[#E8D58A] px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0"></div>
+
+          <!-- Messages Feed -->
+          <div id="wa-feed" class="wa-bg flex-1 overflow-y-auto px-3 sm:px-5 py-3 space-y-2">
+            <div class="text-center text-[#545454] py-10 text-xs">Loading ${esc(curBranch)} messages...</div>
+          </div>
+
+          <!-- Reply Preview Strip -->
+          <div id="wa-reply-bar" class="hidden bg-[#F0F2F5] border-t border-[#D9D9D9] px-3.5 py-2 flex items-center justify-between gap-2 shrink-0">
+            <div class="border-l-4 border-[#075E54] pl-2.5 min-w-0">
+              <div id="wa-reply-who" class="text-[10px] font-extrabold text-[#075E54]"></div>
+              <div id="wa-reply-txt" class="text-[11px] text-[#545454] truncate"></div>
+            </div>
+            <button type="button" id="wa-reply-cancel" class="text-sm font-bold text-[#545454] px-2">✕</button>
+          </div>
+
+          <!-- Quick Emoji Strip -->
+          <div id="wa-emoji-bar" class="${chatState.showEmoji ? '' : 'hidden'} bg-[#F0F2F5] border-t border-[#E2E2E2] px-3 py-1.5 flex flex-wrap gap-1.5 shrink-0">
+            ${['👍','✅','🔥','👏','🙏','📌','📅','🎯','💼','📞','😊','⚡'].map(em => `<button type="button" data-em="${em}" class="wa-em-pick text-base hover:scale-125 transition px-1">${em}</button>`).join('')}
+          </div>
+
+          <!-- WhatsApp Bottom Composer -->
+          ${canPost ? `<div class="bg-[#F0F2F5] px-2.5 sm:px-3 py-2.5 border-t border-[#D9D9D9] flex items-center gap-2 shrink-0">
+            <button type="button" id="wa-emoji-toggle" title="Emojis" class="w-9 h-9 rounded-full hover:bg-black/5 flex items-center justify-center text-lg shrink-0">😊</button>
+            <input id="wa-input" placeholder="Message ${esc(curBranch)}..." class="flex-1 bg-white border border-[#E2E2E2] rounded-full px-4 py-2.5 text-xs focus:outline-none focus:border-[#075E54]">
+            <button type="button" id="wa-send-btn" class="w-10 h-10 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-black font-extrabold flex items-center justify-center shrink-0 shadow-sm" title="Send">➤</button>
+          </div>` : `<div class="bg-[#F0F2F5] px-4 py-3 border-t border-[#D9D9D9] text-center text-[11px] text-[#545454] font-semibold shrink-0">📢 Only Managing Director / Admin can post in All Branches (HQ) announcements.</div>`}
+        </div>
+      </div>`;
+
+      const feedEl = el.querySelector('#wa-feed');
+      const pinBarEl = el.querySelector('#wa-pin-bar');
+      const replyBarEl = el.querySelector('#wa-reply-bar');
+
+      function updateReplyBar() {
+        if (!chatState.replyTo) { replyBarEl.classList.add('hidden'); return; }
+        el.querySelector('#wa-reply-who').textContent = 'Replying to ' + chatState.replyTo.sender_name;
+        el.querySelector('#wa-reply-txt').textContent = chatState.replyTo.preview;
+        replyBarEl.classList.remove('hidden');
+      }
+
+      function paintMessages(scrollBottom = false) {
+        const q = chatState.search.trim().toLowerCase();
+        const all = chatState.messages;
+        const pinned = all.filter(m => m.is_pinned).slice(-1)[0];
+        if (pinned) {
+          pinBarEl.innerHTML = `<div class="truncate"><strong>📌 Pinned:</strong> ${esc(pinned.msg_type === 'meeting' ? (pinned.meeting_title + ' · ' + pinned.meeting_time) : pinned.body)}</div>${isAdm ? `<button type="button" data-unpin="${pinned.id}" class="wa-unpin text-[10px] font-bold underline shrink-0">Unpin</button>` : ''}`;
+          pinBarEl.classList.remove('hidden');
+          const ub = pinBarEl.querySelector('.wa-unpin');
+          if (ub) ub.addEventListener('click', async () => {
+            await sb.from('branch_messages').update({ is_pinned: false }).eq('id', pinned.id);
+            await refreshChat(false);
+          });
+        } else {
+          pinBarEl.classList.add('hidden');
+        }
+
+        const list = q ? all.filter(m =>
+          (m.body || '').toLowerCase().includes(q) ||
+          (m.sender_name || '').toLowerCase().includes(q) ||
+          (m.meeting_title || '').toLowerCase().includes(q)
+        ) : all;
+
+        if (!list.length) {
+          feedEl.innerHTML = `<div class="flex flex-col items-center justify-center py-12 text-center">
+            <div class="bg-white/90 border border-[#E2E2E2] rounded-2xl px-5 py-4 max-w-xs shadow-sm space-y-1">
+              <div class="text-lg">💬</div>
+              <div class="font-extrabold text-xs">${q ? 'No matching messages' : 'Welcome to ' + esc(curBranch)}</div>
+              <div class="text-[11px] text-[#545454]">${q ? 'Try a different keyword.' : 'Start a branch discussion or tap 📅 Meeting to share a live meeting link.'}</div>
+            </div>
+          </div>`;
+          return;
+        }
+
+        let lastDate = '';
+        const chunks = [];
+        list.forEach(m => {
+          const dLbl = fmtChatDateLabel(m.created_at);
+          if (dLbl && dLbl !== lastDate) {
+            lastDate = dLbl;
+            chunks.push(`<div class="flex justify-center my-2"><span class="bg-[#E1F3FB] text-[#3B4A54] text-[10px] font-bold px-3 py-1 rounded-full shadow-sm">${esc(dLbl)}</span></div>`);
+          }
+          const isMe = m.sender_id === profile.id;
+          const isMeet = m.msg_type === 'meeting';
+          const mLink = safeHttpUrl(m.meeting_link);
+          const reacts = (m.reactions && typeof m.reactions === 'object') ? m.reactions : {};
+          const reactPills = Object.entries(reacts).filter(([, arr]) => Array.isArray(arr) && arr.length > 0).map(([em, arr]) => {
+            const mine = arr.includes(profile.id);
+            return `<button type="button" data-rx-id="${m.id}" data-rx-em="${esc(em)}" class="wa-rx inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${mine ? 'bg-[#E8F7EF] border-[#05944F] text-[#05944F]' : 'bg-white border-[#E2E2E2] text-[#545454]'}">${em} ${arr.length}</button>`;
+          }).join('');
+
+          const canDel = isMe || isAdm;
+          const delArmed = chatState.confirmDelId === m.id;
+
+          chunks.push(`<div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[86%] sm:max-w-[74%] ${isMe ? 'wa-bubble-me' : 'wa-bubble-other'} px-3 py-2 space-y-1">
+              ${!isMe ? `<div class="flex items-center gap-1.5">
+                <span class="font-extrabold text-[11px]" style="color:${senderColor(m.sender_id, m.sender_role)}">${esc(m.sender_name)}</span>
+                ${m.sender_role === 'admin' ? '<span class="bg-black text-[#D4AF37] text-[9px] font-bold px-1.5 py-0.2 rounded-full">MD</span>' : (m.sender_code ? `<span class="text-[9px] font-mono text-[#777]">${esc(m.sender_code)}</span>` : '')}
+              </div>` : ''}
+
+              ${m.reply_preview ? `<div class="bg-black/5 border-l-4 border-[#075E54] rounded px-2 py-1 text-[10px] text-[#444] truncate">${esc(m.reply_preview)}</div>` : ''}
+
+              ${isMeet ? `<div class="bg-[#F0FDF4] border border-[#86EFAC] rounded-xl p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-extrabold uppercase text-[#075E54]">📅 Branch Meeting</span>
+                  ${m.is_pinned ? '<span class="text-[10px]">📌</span>' : ''}
+                </div>
+                <div class="font-extrabold text-xs text-black">${esc(m.meeting_title || 'Team Sync')}</div>
+                ${m.meeting_time ? `<div class="text-[11px] font-semibold text-[#075E54]">🕒 ${esc(m.meeting_time)}</div>` : ''}
+                ${m.body ? `<div class="text-[11px] text-[#333] whitespace-pre-wrap">${esc(m.body)}</div>` : ''}
+                ${mLink ? `<a href="${esc(mLink)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 bg-[#075E54] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg mt-1">Join Meeting ↗</a>` : ''}
+              </div>` : `<div class="text-[12px] text-black whitespace-pre-wrap break-words leading-snug">${m.is_pinned ? '📌 ' : ''}${esc(m.body)}</div>`}
+
+              <div class="flex items-center justify-between gap-3 pt-0.5">
+                <div class="flex flex-wrap items-center gap-1">
+                  ${reactPills}
+                </div>
+                <div class="text-[9.5px] text-[#667781] whitespace-nowrap flex items-center gap-1 ml-auto">
+                  <span>${fmtChatTime(m.created_at)}</span>
+                  ${isMe ? '<span class="text-[#34B7F1] font-extrabold">✓✓</span>' : ''}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-black/5 text-[10px] text-[#667781]">
+                ${canPost ? `<button type="button" data-rep-id="${m.id}" class="wa-rep hover:text-black font-semibold">↩ Reply</button>` : ''}
+                ${['👍','❤️','🔥','✅'].map(em => `<button type="button" data-rx-id="${m.id}" data-rx-em="${em}" class="wa-rx hover:scale-125 transition">${em}</button>`).join('')}
+                ${isAdm ? `<button type="button" data-pin-id="${m.id}" class="wa-pin hover:text-black font-semibold">${m.is_pinned ? 'Unpin' : 'Pin'}</button>` : ''}
+                ${canDel ? `<button type="button" data-del-id="${m.id}" class="wa-del ml-auto font-bold ${delArmed ? 'text-[#E11900]' : 'hover:text-[#E11900]'}">${delArmed ? 'Confirm Delete?' : 'Delete'}</button>` : ''}
+              </div>
+            </div>
+          </div>`);
+        });
+
+        feedEl.innerHTML = chunks.join('');
+        if (scrollBottom) feedEl.scrollTop = feedEl.scrollHeight;
+
+        // Wire bubble actions
+        feedEl.querySelectorAll('.wa-rep').forEach(b => b.addEventListener('click', () => {
+          const m = chatState.messages.find(x => x.id === b.dataset.repId);
+          if (!m) return;
+          chatState.replyTo = {
+            id: m.id,
+            sender_name: m.sender_name,
+            preview: (m.sender_name + ': ' + (m.msg_type === 'meeting' ? '📅 ' + m.meeting_title : m.body)).slice(0, 90)
+          };
+          updateReplyBar();
+          const inp = el.querySelector('#wa-input');
+          if (inp) inp.focus();
+        }));
+
+        feedEl.querySelectorAll('.wa-rx').forEach(b => b.addEventListener('click', async () => {
+          const m = chatState.messages.find(x => x.id === b.dataset.rxId);
+          if (!m) return;
+          const em = b.dataset.rxEm;
+          const next = JSON.parse(JSON.stringify(m.reactions && typeof m.reactions === 'object' ? m.reactions : {}));
+          const arr = Array.isArray(next[em]) ? next[em] : [];
+          if (arr.includes(profile.id)) next[em] = arr.filter(x => x !== profile.id);
+          else next[em] = [...arr, profile.id];
+          if (!next[em].length) delete next[em];
+          m.reactions = next;
+          paintMessages(false);
+          const { error } = await sb.from('branch_messages').update({ reactions: next }).eq('id', m.id);
+          if (error) toast(error.message, true);
+        }));
+
+        feedEl.querySelectorAll('.wa-pin').forEach(b => b.addEventListener('click', async () => {
+          const m = chatState.messages.find(x => x.id === b.dataset.pinId);
+          if (!m) return;
+          const { error } = await sb.from('branch_messages').update({ is_pinned: !m.is_pinned }).eq('id', m.id);
+          if (error) return toast(error.message, true);
+          await refreshChat(false);
+          toast(m.is_pinned ? 'Unpinned' : 'Message pinned!');
+        }));
+
+        feedEl.querySelectorAll('.wa-del').forEach(b => b.addEventListener('click', async () => {
+          const id = b.dataset.delId;
+          if (chatState.confirmDelId !== id) {
+            chatState.confirmDelId = id;
+            paintMessages(false);
+            return;
+          }
+          chatState.confirmDelId = null;
+          const { error } = await sb.from('branch_messages').delete().eq('id', id);
+          if (error) return toast(error.message, true);
+          await refreshChat(false);
+          toast('Message deleted');
+        }));
+      }
+
+      async function refreshChat(scrollBottom = false) {
+        const prevLen = chatState.messages.length;
+        const { data, error } = await fetchBranchMessages(curBranch);
+        if (error) {
+          feedEl.innerHTML = `<div class="bg-white border border-[#F5B5AC] text-[#E11900] rounded-xl p-4 text-xs">
+            <strong>Chat table setup needed:</strong> ${esc(error.message)}<br>
+            <span class="text-[#545454]">Run the Branch Chat SQL snippet once in Supabase SQL Editor to enable live group chat.</span>
+          </div>`;
+          return;
+        }
+        chatState.messages = data;
+        paintMessages(scrollBottom || data.length > prevLen);
+      }
+
+      // Wire branch switcher
+      el.querySelectorAll('.cb-btn').forEach(b => b.addEventListener('click', () => {
+        stopChatSync();
+        chatState.branch = b.dataset.cb;
+        chatState.replyTo = null;
+        chatState.confirmDelId = null;
+        renderBranchChat(el);
+      }));
+
+      // Search & refresh
+      el.querySelector('#wa-search-toggle').addEventListener('click', () => {
+        chatState.showSearch = !chatState.showSearch;
+        el.querySelector('#wa-search-bar').classList.toggle('hidden', !chatState.showSearch);
+        if (chatState.showSearch) el.querySelector('#wa-search-inp').focus();
+      });
+      el.querySelector('#wa-search-inp').addEventListener('input', e => {
+        chatState.search = e.target.value;
+        paintMessages(false);
+      });
+      el.querySelector('#wa-search-clear').addEventListener('click', () => {
+        chatState.search = '';
+        el.querySelector('#wa-search-inp').value = '';
+        paintMessages(false);
+      });
+      el.querySelector('#wa-refresh-btn').addEventListener('click', () => refreshChat(true));
+      el.querySelector('#wa-reply-cancel').addEventListener('click', () => { chatState.replyTo = null; updateReplyBar(); });
+
+      // Send message & emojis
+      if (canPost) {
+        const inp = el.querySelector('#wa-input');
+        const sendText = async () => {
+          const text = inp.value.trim();
+          if (!text) return;
+          inp.value = '';
+          const payload = {
+            branch: curBranch,
+            sender_id: profile.id,
+            sender_name: profile.full_name || 'Staff',
+            sender_code: profile.login_code || '',
+            sender_role: profile.role || 'employee',
+            msg_type: 'text',
+            body: text,
+            reply_to_id: chatState.replyTo ? chatState.replyTo.id : null,
+            reply_preview: chatState.replyTo ? chatState.replyTo.preview : ''
+          };
+          chatState.replyTo = null;
+          updateReplyBar();
+          const { error } = await sb.from('branch_messages').insert(payload);
+          if (error) return toast(error.message, true);
+          await refreshChat(true);
+        };
+        el.querySelector('#wa-send-btn').addEventListener('click', sendText);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') sendText(); });
+
+        el.querySelector('#wa-emoji-toggle').addEventListener('click', () => {
+          chatState.showEmoji = !chatState.showEmoji;
+          el.querySelector('#wa-emoji-bar').classList.toggle('hidden', !chatState.showEmoji);
+        });
+        el.querySelectorAll('.wa-em-pick').forEach(b => b.addEventListener('click', () => {
+          inp.value += b.dataset.em;
+          inp.focus();
+        }));
+
+        // Schedule / Share Meeting Modal
+        el.querySelector('#wa-meet-btn').addEventListener('click', () => {
+          openModal(`<h3 class="font-extrabold text-base mb-1">📅 Schedule Branch Meeting</h3>
+            <p class="text-[11px] text-[#545454] mb-3">Posts an interactive WhatsApp-style Meeting Card directly inside <strong>${esc(curBranch)}</strong>.</p>
+            <div class="space-y-2.5 text-xs">
+              <input id="mt-title" placeholder="Meeting Title (e.g. Morning Lead Sync)" class="w-full border rounded-lg px-3 py-2">
+              <input id="mt-time" placeholder="Date & Time (e.g. Today, 5:30 PM IST)" class="w-full border rounded-lg px-3 py-2">
+              <input id="mt-link" type="url" placeholder="Meeting Link (Google Meet / Zoom https://...)" class="w-full border rounded-lg px-3 py-2">
+              <textarea id="mt-notes" rows="3" placeholder="Agenda / Notes (optional)" class="w-full border rounded-lg px-3 py-2"></textarea>
+              <button id="mt-post" class="w-full bg-[#075E54] text-white font-bold py-2.5 rounded-xl">Post Meeting to ${esc(curBranch)}</button>
+            </div>`);
+          document.getElementById('mt-post').addEventListener('click', async () => {
+            const title = document.getElementById('mt-title').value.trim();
+            const mtime = document.getElementById('mt-time').value.trim();
+            const link = document.getElementById('mt-link').value.trim();
+            const notes = document.getElementById('mt-notes').value.trim();
+            if (!title) return toast('Enter a meeting title.', true);
+            if (link && !safeHttpUrl(link)) return toast('Meeting link must start with https:// or http://', true);
+            const { error } = await sb.from('branch_messages').insert({
+              branch: curBranch,
+              sender_id: profile.id,
+              sender_name: profile.full_name || 'Staff',
+              sender_code: profile.login_code || '',
+              sender_role: profile.role || 'employee',
+              msg_type: 'meeting',
+              body: notes || 'Join on time via the link below.',
+              meeting_title: title,
+              meeting_time: mtime,
+              meeting_link: link
+            });
+            if (error) return toast(error.message, true);
+            closeModal();
+            await refreshChat(true);
+            toast('Meeting posted to group!');
+          });
+        });
+      }
+
+      // Initial load + Realtime subscription + 6s fallback poll
+      await refreshChat(true);
+      stopChatSync();
+      try {
+        chatState.channel = sb.channel('branch-chat-' + curBranch.replace(/[^a-z0-9]/gi, '_'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'branch_messages', filter: `branch=eq.${curBranch}` }, () => {
+            if (tab === 'chat') refreshChat(true);
+          })
+          .subscribe();
+      } catch (e) {}
+      chatState.pollTimer = setInterval(() => { if (tab === 'chat') refreshChat(false); }, 6000);
     }
 
     function renderBankSettings(el) {
