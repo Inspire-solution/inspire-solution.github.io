@@ -207,7 +207,7 @@
     let sessionUser = null;
     let profile = null;
     let tab = 'dashboard';
-    let CACHE = { services: [], profiles: [], work: [], tasks: [], attendance: [], proofs: [], queries: [], bank: {} };
+    let CACHE = { services: [], profiles: [], work: [], tasks: [], attendance: [], proofs: [], queries: [], bank: {}, targets: [], reports: [], candidates: [], reviews: [] };
 
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
     function fmtINR(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
@@ -327,6 +327,28 @@
       CACHE.proofs = prRes.data || [];
       CACHE.queries = qRes.data || [];
       CACHE.bank = bRes.data?.value || {};
+      try {
+        const [tgR, rpR] = await Promise.all([
+          sb.from('manager_targets').select('*').order('created_at', { ascending: false }),
+          sb.from('management_reports').select('*').order('created_at', { ascending: false })
+        ]);
+        CACHE.targets = tgR.data || [];
+        CACHE.reports = rpR.data || [];
+      } catch (e) {
+        CACHE.targets = [];
+        CACHE.reports = [];
+      }
+      try {
+        const [cdR, rvR] = await Promise.all([
+          sb.from('hr_candidates').select('*').order('created_at', { ascending: false }),
+          sb.from('hr_performance_reviews').select('*').order('created_at', { ascending: false })
+        ]);
+        CACHE.candidates = cdR.data || [];
+        CACHE.reviews = rvR.data || [];
+      } catch (e) {
+        CACHE.candidates = [];
+        CACHE.reviews = [];
+      }
     }
 
     async function enterApp(user) {
@@ -395,8 +417,12 @@
       { id: 'proofs', label: 'Payment Proofs', icon: 'wallet' },
       { id: 'queries', label: 'Client Queries', icon: 'message-square-warning' },
       { id: 'tasks', label: 'Tasks & Duties', icon: 'check-square' },
+      { id: 'targets', label: 'Targets & KPIs', icon: 'target' },
+      { id: 'reports', label: 'MD Orders & P&L', icon: 'bar-chart-3' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
+      { id: 'recruitment', label: 'Recruitment & CVs', icon: 'user-plus' },
+      { id: 'performance', label: 'HR Performance', icon: 'award' },
       { id: 'team', label: 'Staff & Attendance', icon: 'users' },
       { id: 'files', label: 'Private Files', icon: 'folder-lock' },
       { id: 'settings', label: 'Bank Details', icon: 'landmark' },
@@ -407,6 +433,8 @@
       { id: 'work', label: 'My Clients', icon: 'package-check' },
       { id: 'tasks', label: 'My Tasks', icon: 'check-square' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
+      { id: 'targets', label: 'My Targets', icon: 'target' },
+      { id: 'performance', label: 'My Performance', icon: 'award' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'queries', label: 'Assigned Queries', icon: 'message-square-warning' },
       { id: 'files', label: 'Upload Docs', icon: 'upload-cloud' },
@@ -414,18 +442,27 @@
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
     const HR_TABS = [
-      { id: 'dashboard', label: 'HR Dashboard', icon: 'layout-dashboard' },
+      { id: 'dashboard', label: 'Manager Hub', icon: 'layout-dashboard' },
+      { id: 'reports', label: 'MD Orders & P&L', icon: 'bar-chart-3' },
+      { id: 'targets', label: 'Fix Targets & KPIs', icon: 'target' },
+      { id: 'tasks', label: 'Assign Tasks', icon: 'check-square' },
+      { id: 'work', label: 'Assign Work & Leads', icon: 'package-check' },
+      { id: 'recruitment', label: 'Recruitment & CVs', icon: 'user-plus' },
+      { id: 'performance', label: 'HR Performance', icon: 'award' },
       { id: 'team', label: 'Staff & Attendance', icon: 'users' },
-      { id: 'tasks', label: 'Tasks & Duties', icon: 'check-square' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'files', label: 'Private Files', icon: 'folder-lock' },
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
     const ACC_TABS = [
-      { id: 'dashboard', label: 'Finance Dashboard', icon: 'layout-dashboard' },
+      { id: 'dashboard', label: 'Manager Hub', icon: 'layout-dashboard' },
+      { id: 'reports', label: 'MD Orders & P&L', icon: 'bar-chart-3' },
       { id: 'proofs', label: 'Payment Proofs', icon: 'wallet' },
-      { id: 'work', label: 'Work IDs & Clients', icon: 'package-check' },
+      { id: 'targets', label: 'Fix Targets & KPIs', icon: 'target' },
+      { id: 'tasks', label: 'Assign Tasks', icon: 'check-square' },
+      { id: 'work', label: 'Assign Work & Leads', icon: 'package-check' },
+      { id: 'performance', label: 'My Performance', icon: 'award' },
       { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
       { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
       { id: 'settings', label: 'Bank Details', icon: 'landmark' },
@@ -433,15 +470,16 @@
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
     const TL_TABS = [
-      { id: 'dashboard', label: 'Lead Dashboard', icon: 'layout-dashboard' },
-      { id: 'work', label: 'Branch Work IDs', icon: 'package-check' },
-      { id: 'tasks', label: 'Team Tasks', icon: 'check-square' },
-      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
-      { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
+      { id: 'dashboard', label: 'Team Command', icon: 'activity' },
+      { id: 'tasks', label: 'Assign & Coach Tasks', icon: 'check-square' },
+      { id: 'work', label: 'Assign Work & Sheets', icon: 'package-check' },
+      { id: 'targets', label: 'My Team Targets', icon: 'target' },
+      { id: 'performance', label: 'Team Performance', icon: 'award' },
       { id: 'queries', label: 'Branch Queries', icon: 'message-square-warning' },
-      { id: 'team', label: 'Branch Staff', icon: 'users' },
-      { id: 'files', label: 'Upload Docs', icon: 'upload-cloud' },
-      { id: 'ai', label: 'AI Sales Co-Pilot', icon: 'sparkles' },
+      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
+      { id: 'team', label: 'Branch Attendance', icon: 'users' },
+      { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
+      { id: 'files', label: 'Team Docs', icon: 'folder-lock' },
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
     const CLIENT_TABS = [
@@ -488,6 +526,10 @@
       else if (tab === 'team') renderTeam(el);
       else if (tab === 'files') renderFiles(el);
       else if (tab === 'settings') renderBankSettings(el);
+      else if (tab === 'targets') renderTargets(el);
+      else if (tab === 'reports') renderReports(el);
+      else if (tab === 'recruitment') renderRecruitment(el);
+      else if (tab === 'performance') renderPerformance(el);
       else if (tab === 'chat') renderBranchChat(el);
       else if (tab === 'ai') renderAI(el);
       else if (tab === 'about') el.innerHTML = aboutHTML();
@@ -498,7 +540,93 @@
     // DASHBOARDS (ADMIN / EMPLOYEE / CLIENT)
     // =========================================================================
     function renderDashboard(el) {
-      if (isMD() || isHR() || isAcc() || isTL()) {
+      if (isHR() || isAcc()) {
+        const mdOrders = CACHE.reports.filter(r => r.record_type === 'md_order');
+        const openOrders = mdOrders.filter(r => r.status !== 'Done' && r.status !== 'Reviewed').length;
+        const pnlReports = CACHE.reports.filter(r => r.record_type === 'pnl_report');
+        const totalRev = pnlReports.reduce((s, r) => s + Number(r.revenue || 0), 0);
+        const totalExp = pnlReports.reduce((s, r) => s + Number(r.expenses || 0), 0);
+        const netPL = totalRev - totalExp;
+        const totalLeads = CACHE.reports.reduce((s, r) => s + Number(r.leads_generated || 0), 0);
+        const totalConv = CACHE.reports.reduce((s, r) => s + Number(r.conversions || 0), 0);
+        const convRate = totalLeads ? Math.round((totalConv / totalLeads) * 100) : 0;
+        const myOpenPunch = CACHE.attendance.find(a => a.emp_id === profile.id && a.work_date === todayISO() && !a.punch_out);
+        const staffOnline = CACHE.attendance.filter(a => a.work_date === todayISO() && !a.punch_out).length;
+        const tlsAndEmps = CACHE.profiles.filter(p => ['team_lead','employee'].includes(p.role)).length;
+
+        el.innerHTML = `<div class="space-y-4 text-xs">
+          <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">${esc((ROLE_META[profile.role] && ROLE_META[profile.role].console) || 'Manager Console')}</div>
+              <h3 class="text-xl font-extrabold mt-0.5">Welcome, ${esc(profile.full_name)}</h3>
+              <p class="text-xs text-neutral-300 mt-0.5">${esc(profile.designation || '')} · Reports to: Managing Director (MD)</p>
+            </div>
+            ${!myOpenPunch
+              ? `<button id="mgr-punch-in" class="bg-[#05944F] hover:bg-[#047A41] text-white text-xs font-bold px-4 py-2.5 rounded-xl">Punch In</button>`
+              : `<button id="mgr-punch-out" class="bg-[#E11900] hover:bg-[#B81400] text-white text-xs font-bold px-4 py-2.5 rounded-xl">Punch Out (${esc(myOpenPunch.punch_in)})</button>`}
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border ${openOrders ? 'border-[#F5B5AC]' : 'border-[#9AD9B8]'} p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">MD Orders Pending</div>
+              <div class="text-2xl font-extrabold mt-1 ${openOrders ? 'text-[#E11900]' : 'text-[#05944F]'}">${openOrders}</div>
+              <div class="text-[10px] text-[#545454] mt-0.5">${mdOrders.length} Total Orders</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">Net Profit / Loss</div>
+              <div class="text-2xl font-extrabold mt-1 ${netPL >= 0 ? 'text-[#05944F]' : 'text-[#E11900]'}">${fmtINR(netPL)}</div>
+              <div class="text-[10px] text-[#545454] mt-0.5">Rev ${fmtINR(totalRev)} · Exp ${fmtINR(totalExp)}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">Leads &amp; Conversion</div>
+              <div class="text-2xl font-extrabold mt-1">${totalLeads} <span class="text-xs font-bold text-[#05944F]">(${convRate}%)</span></div>
+              <div class="text-[10px] text-[#545454] mt-0.5">${totalConv} Converted</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">Active Targets / Team</div>
+              <div class="text-2xl font-extrabold mt-1">${CACHE.targets.length} <span class="text-xs font-bold text-[#05944F]">· ${staffOnline} In</span></div>
+              <div class="text-[10px] text-[#545454] mt-0.5">${tlsAndEmps} Leads &amp; Staff</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2.5">
+            <div class="font-extrabold text-sm">Manager Quick Actions</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" data-go-tab="reports" class="mgr-nav bg-black text-[#D4AF37] font-bold py-3 px-3 rounded-xl text-left"><div>📊 P&amp;L &amp; MD Reports</div><div class="text-[10px] text-neutral-300 font-normal mt-0.5">Analyze &amp; report to MD</div></button>
+              <button type="button" data-go-tab="targets" class="mgr-nav bg-[#F6F6F6] border border-[#E2E2E2] font-bold py-3 px-3 rounded-xl text-left"><div>🎯 Fix Targets</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">For Leads &amp; Staff</div></button>
+              <button type="button" data-go-tab="tasks" class="mgr-nav bg-[#F6F6F6] border border-[#E2E2E2] font-bold py-3 px-3 rounded-xl text-left"><div>✅ Assign Tasks</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Delegate across branches</div></button>
+              <button type="button" data-go-tab="work" class="mgr-nav bg-[#F6F6F6] border border-[#E2E2E2] font-bold py-3 px-3 rounded-xl text-left"><div>📂 Assign Work &amp; Leads</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Share Excel Lead Sheets</div></button>
+              ${isHR() ? `<button type="button" data-go-tab="recruitment" class="mgr-nav bg-[#FFF9E6] border border-[#D4AF37] font-bold py-3 px-3 rounded-xl text-left"><div>🧑‍💼 Recruitment &amp; CVs</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Upload resumes &amp; hire</div></button>
+              <button type="button" data-go-tab="performance" class="mgr-nav bg-[#EEF8F2] border border-[#9AD9B8] font-bold py-3 px-3 rounded-xl text-left"><div>🏆 HR Performance</div><div class="text-[10px] text-[#545454] font-normal mt-0.5">Reviews for all staff &amp; managers</div></button>` : ''}
+            </div>
+          </div>
+
+          ${openOrders ? `<div class="bg-white rounded-2xl border border-[#F5B5AC] p-4 space-y-2">
+            <div class="font-extrabold text-sm text-[#E11900]">Latest MD Orders Requiring Action</div>
+            ${mdOrders.filter(r => r.status !== 'Done' && r.status !== 'Reviewed').slice(0, 3).map(o => `<div class="bg-[#FFF0EE] rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
+              <div><strong>${esc(o.title)}</strong><div class="text-[11px] text-[#545454]">${esc(o.summary)}</div></div>
+              <button type="button" data-go-tab="reports" class="mgr-nav bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-lg">Open Order →</button>
+            </div>`).join('')}
+          </div>` : ''}
+        </div>`;
+
+        el.querySelectorAll('.mgr-nav').forEach(b => b.addEventListener('click', () => { tab = b.dataset.goTab; renderShell(); }));
+        const mpi = document.getElementById('mgr-punch-in');
+        if (mpi) mpi.addEventListener('click', async () => {
+          const { error } = await sb.from('attendance').insert({ emp_id: profile.id, work_date: todayISO(), punch_in: nowTime(), status: 'Present' });
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast('Punched In!');
+        });
+        const mpo = document.getElementById('mgr-punch-out');
+        if (mpo) mpo.addEventListener('click', async () => {
+          const { error } = await sb.from('attendance').update({ punch_out: nowTime() }).eq('id', myOpenPunch.id);
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast('Punched Out!');
+        });
+        return;
+      }
+
+      if (isMD()) {
         const emps = CACHE.profiles.filter(p => ['employee', 'team_lead'].includes(p.role));
         const cls = CACHE.profiles.filter(p => p.role === 'client');
         const openQ = CACHE.queries.filter(q => q.status !== 'Resolved').length;
@@ -538,6 +666,148 @@
           if (error) return toast(error.message, true);
           await loadRoleData(); renderShell(); toast('Punched Out!');
         });
+        return;
+      }
+
+      if (isTL()) {
+        const myBr = profile.branch || 'Palakkad Branch';
+        const team = CACHE.profiles.filter(p => p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBr);
+        const teamIds = new Set(team.map(t => t.id));
+        const teamTasks = CACHE.tasks.filter(t => teamIds.has(t.assigned_to));
+        const doneCount = teamTasks.filter(t => t.status === 'Done').length;
+        const helpCount = teamTasks.filter(t => t.status === 'Needs Help').length;
+        const pct = teamTasks.length ? Math.round((doneCount / teamTasks.length) * 100) : 0;
+        const punchedInToday = team.filter(e => CACHE.attendance.some(a => a.emp_id === e.id && a.work_date === todayISO() && !a.punch_out)).length;
+        const openQ = CACHE.queries.filter(q => q.status !== 'Resolved').length;
+        const myOpenPunch = CACHE.attendance.find(a => a.emp_id === profile.id && a.work_date === todayISO() && !a.punch_out);
+        const mgrs = getManagers().map(m => m.full_name);
+
+        el.innerHTML = `<div class="space-y-4 text-xs">
+          <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">Team Leader Command · ${esc(myBr)}</div>
+              <h3 class="text-xl font-extrabold mt-0.5">${esc(profile.full_name)}</h3>
+              <p class="text-xs text-neutral-300 mt-0.5">${esc(profile.designation || 'Team Leader')} · Reports to: ${esc(mgrs.length ? mgrs.join(', ') : 'Managers & MD')}</p>
+            </div>
+            ${!myOpenPunch
+              ? `<button id="tl-punch-in" class="bg-[#05944F] hover:bg-[#047A41] text-white text-xs font-bold px-4 py-2.5 rounded-xl">Punch In</button>`
+              : `<button id="tl-punch-out" class="bg-[#E11900] hover:bg-[#B81400] text-white text-xs font-bold px-4 py-2.5 rounded-xl">Punch Out (${esc(myOpenPunch.punch_in)})</button>`}
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">My Team Online</div>
+              <div class="text-2xl font-extrabold mt-1">${punchedInToday} / ${team.length}</div>
+              <div class="text-[10px] font-bold text-[#05944F] mt-0.5">Punched In Today</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">Team Task Completion</div>
+              <div class="text-2xl font-extrabold mt-1">${pct}%</div>
+              <div class="w-full h-2 bg-[#EEEEEE] rounded-full mt-1.5 overflow-hidden"><div class="h-full bg-[#05944F]" style="width:${pct}%"></div></div>
+              <div class="text-[10px] text-[#545454] mt-1">${doneCount} of ${teamTasks.length} Done</div>
+            </div>
+            <div class="bg-white rounded-2xl border ${helpCount ? 'border-[#F5B5AC]' : 'border-[#9AD9B8]'} p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">Needs Your Help</div>
+              <div class="text-2xl font-extrabold mt-1 ${helpCount ? 'text-[#E11900]' : 'text-[#05944F]'}">${helpCount}</div>
+              <div class="text-[10px] ${helpCount ? 'text-[#E11900] font-bold' : 'text-[#545454]'} mt-0.5">${helpCount ? 'Check Tasks Now' : 'All Clear'}</div>
+            </div>
+            <div class="bg-white rounded-2xl border ${openQ ? 'border-[#F5B5AC]' : 'border-[#9AD9B8]'} p-4">
+              <div class="text-[10px] font-bold uppercase text-[#545454]">Branch Work / Queries</div>
+              <div class="text-2xl font-extrabold mt-1">${CACHE.work.length} <span class="text-sm font-bold text-[#E11900]">(${openQ} Q)</span></div>
+              <div class="text-[10px] text-[#545454] mt-0.5">Active Work IDs &amp; Open Queries</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="font-extrabold text-sm">Employee Workload &amp; Coaching Tracker (${team.length})</h4>
+                <p class="text-[11px] text-[#545454]">Analyze progress, spot anyone stuck, and assign tasks or lead sheets directly.</p>
+              </div>
+              <button id="tl-go-tasks" class="bg-black text-[#D4AF37] font-bold px-3.5 py-2 rounded-xl text-[11px]">Open All Tasks →</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${team.map(e => {
+                const eTasks = CACHE.tasks.filter(t => t.assigned_to === e.id);
+                const eDone = eTasks.filter(t => t.status === 'Done').length;
+                const eHelp = eTasks.filter(t => t.status === 'Needs Help').length;
+                const ePct = eTasks.length ? Math.round((eDone / eTasks.length) * 100) : 0;
+                const eWork = CACHE.work.filter(w => w.assigned_emp_id === e.id).length;
+                const eQ = CACHE.queries.filter(q => q.assigned_emp_id === e.id && q.status !== 'Resolved').length;
+                const ePunch = CACHE.attendance.find(a => a.emp_id === e.id && a.work_date === todayISO() && !a.punch_out);
+                return `<div class="bg-[#F6F6F6] border ${eHelp ? 'border-[#F5B5AC]' : 'border-[#E2E2E2]'} rounded-xl p-3.5 space-y-2.5">
+                  <div class="flex justify-between items-start gap-2">
+                    <div>
+                      <div class="font-extrabold text-sm">${esc(e.full_name)} <span class="font-mono text-[10px] text-[#545454]">(${esc(e.login_code || '-')})</span></div>
+                      <div class="text-[10px] text-[#545454]">${esc(e.designation || 'Employee')}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ePunch ? 'sig-green' : 'bg-white border text-[#545454]'}">${ePunch ? '● In ' + esc(ePunch.punch_in) : 'Offline'}</span>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] font-bold mb-1">
+                      <span>Tasks: ${eDone}/${eTasks.length} Done (${ePct}%)</span>
+                      ${eHelp ? `<span class="text-[#E11900]">⚠ ${eHelp} Needs Help</span>` : `<span class="text-[#05944F]">On Track</span>`}
+                    </div>
+                    <div class="w-full h-2 bg-white rounded-full overflow-hidden border border-[#E2E2E2]"><div class="h-full ${eHelp ? 'bg-[#E11900]' : 'bg-[#05944F]'}" style="width:${ePct}%"></div></div>
+                  </div>
+                  <div class="flex flex-wrap gap-2 text-[10px] font-semibold text-[#545454]">
+                    <span class="bg-white border rounded-full px-2 py-0.5">Work IDs: <strong>${eWork}</strong></span>
+                    <span class="bg-white border rounded-full px-2 py-0.5">Open Queries: <strong>${eQ}</strong></span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" data-qa-emp="${e.id}" data-qa-name="${esc(e.full_name)}" class="tl-qa-task bg-black text-white font-bold px-2.5 py-1.5 rounded-lg text-[10px]">+ Assign Task</button>
+                    <button type="button" data-go-work="1" class="tl-go-work border border-black bg-white text-black font-bold px-2.5 py-1.5 rounded-lg text-[10px]">+ Assign Work/Sheet</button>
+                    <button type="button" data-go-chat="1" class="tl-go-chat bg-[#075E54] text-white font-bold px-2.5 py-1.5 rounded-lg text-[10px]">Help in Chat</button>
+                  </div>
+                </div>`;
+              }).join('') || '<div class="text-[#545454] py-4 text-center md:col-span-2">No employees assigned to your branch yet.</div>'}
+            </div>
+          </div>
+        </div>`;
+
+        const tpi = document.getElementById('tl-punch-in');
+        if (tpi) tpi.addEventListener('click', async () => {
+          const { error } = await sb.from('attendance').insert({ emp_id: profile.id, work_date: todayISO(), punch_in: nowTime(), status: 'Present' });
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast('Punched In!');
+        });
+        const tpo = document.getElementById('tl-punch-out');
+        if (tpo) tpo.addEventListener('click', async () => {
+          const { error } = await sb.from('attendance').update({ punch_out: nowTime() }).eq('id', myOpenPunch.id);
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast('Punched Out!');
+        });
+        document.getElementById('tl-go-tasks').addEventListener('click', () => { tab = 'tasks'; renderShell(); });
+        el.querySelectorAll('.tl-go-work').forEach(b => b.addEventListener('click', () => { tab = 'work'; renderShell(); }));
+        el.querySelectorAll('.tl-go-chat').forEach(b => b.addEventListener('click', () => { tab = 'chat'; renderShell(); }));
+        el.querySelectorAll('.tl-qa-task').forEach(b => b.addEventListener('click', () => {
+          const eid = b.dataset.qaEmp, ename = b.dataset.qaName;
+          openModal(`<h3 class="font-extrabold text-base mb-1">Assign Task to ${esc(ename)}</h3>
+            <p class="text-[11px] text-[#545454] mb-3">Include clear instructions so ${esc(ename)} can finish smoothly.</p>
+            <div class="space-y-2.5 text-xs">
+              <input id="qtk-title" placeholder="Task Title (e.g. Call 20 Scopus leads)" class="w-full border rounded-lg px-3 py-2">
+              <div class="grid grid-cols-2 gap-2">
+                <input id="qtk-due" type="date" value="${todayISO()}" class="border rounded-lg px-3 py-2">
+                <select id="qtk-prio" class="border rounded-lg px-3 py-2 bg-white"><option value="High">High Priority</option><option value="Medium" selected>Medium Priority</option><option value="Low">Low Priority</option></select>
+              </div>
+              <textarea id="qtk-notes" rows="3" placeholder="Coaching / Help instructions (optional)" class="w-full border rounded-lg px-3 py-2"></textarea>
+              <button id="qtk-save" class="w-full bg-black text-white font-bold py-2.5 rounded-xl">Assign Task</button>
+            </div>`);
+          document.getElementById('qtk-save').addEventListener('click', async () => {
+            const title = document.getElementById('qtk-title').value.trim();
+            if (!title) return toast('Enter a task title.', true);
+            const { error } = await sb.from('tasks').insert({
+              title,
+              assigned_to: eid,
+              due_date: document.getElementById('qtk-due').value || null,
+              priority: document.getElementById('qtk-prio').value,
+              status: 'Pending',
+              notes: document.getElementById('qtk-notes').value.trim()
+            });
+            if (error) return toast(error.message, true);
+            closeModal(); await loadRoleData(); renderShell(); toast(`Assigned to ${ename}!`);
+          });
+        }));
         return;
       }
 
@@ -628,10 +898,10 @@
     }
 
     function renderWork(el) {
-      const isAdm = isMD() || isTL();
+      const isAdm = isMD() || isHR() || isAcc() || isTL();
       const myBr = profile.branch || 'Palakkad Branch';
       const emps = CACHE.profiles.filter(p => {
-        if (isMD()) return ['team_lead', 'employee'].includes(p.role);
+        if (isMD() || isHR() || isAcc()) return ['team_lead', 'employee'].includes(p.role);
         if (isTL()) return p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBr;
         return false;
       });
@@ -839,35 +1109,122 @@
     // =========================================================================
     // TASKS, SERVICES, TEAM, PRIVATE FILES & BANK SETTINGS
     // =========================================================================
+    let taskEmpFilter = 'ALL';
+    let taskStatusFilter = 'ALL';
+
     function renderTasks(el) {
-      const isAdm = isMD() || isHR() || isTL();
+      const isAdm = isMD() || isHR() || isAcc() || isTL();
       const myBr = profile.branch || 'Palakkad Branch';
       const emps = CACHE.profiles.filter(p => {
         if (isMD()) return ['hr_manager', 'accounts_manager', 'team_lead', 'employee'].includes(p.role);
-        if (isHR()) return ['team_lead', 'employee'].includes(p.role);
+        if (isHR() || isAcc()) return ['team_lead', 'employee'].includes(p.role);
         if (isTL()) return p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBr;
         return false;
       });
+
+      const list = CACHE.tasks.filter(t => {
+        if (isAdm && taskEmpFilter !== 'ALL' && t.assigned_to !== taskEmpFilter) return false;
+        if (taskStatusFilter !== 'ALL' && t.status !== taskStatusFilter) return false;
+        return true;
+      });
+
+      const statusBadge = st => {
+        if (st === 'Done') return 'sig-green';
+        if (st === 'Needs Help') return 'sig-red';
+        if (st === 'In Progress') return 'bg-[#FFF8E1] border border-[#E8D58A] text-[#7A5C00]';
+        return 'bg-[#F6F6F6] border border-[#E2E2E2] text-[#545454]';
+      };
+
       el.innerHTML = `<div class="space-y-3 text-xs">
-        ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 flex flex-wrap gap-2">
-          <input id="tk-title" placeholder="New Task Title" class="flex-1 min-w-[180px] border rounded-lg px-3 py-2">
-          <select id="tk-emp" class="border rounded-lg px-3 py-2 bg-white">${emps.map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join('')}</select>
-          <button id="tk-add" class="bg-black text-white font-bold px-4 py-2 rounded-lg">Assign Task</button>
-          <button id="tk-seed-7" class="bg-[#D4AF37] text-black font-bold px-4 py-2 rounded-lg">Seed 7-Day BDA Tasks</button>
+        ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2.5">
+          <div class="font-extrabold text-sm">${isTL() ? 'Assign &amp; Guide Team Task' : 'Assign Task'}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input id="tk-title" placeholder="New Task Title" class="sm:col-span-2 border rounded-lg px-3 py-2">
+            <select id="tk-emp" class="border rounded-lg px-3 py-2 bg-white">${emps.map(e => `<option value="${e.id}">${esc(e.full_name)} (${esc(roleBadge(e.role))})</option>`).join('')}</select>
+            <input id="tk-due" type="date" value="${todayISO()}" class="border rounded-lg px-3 py-2">
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="tk-notes" placeholder="Coaching / guidance note for employee (optional)" class="flex-1 min-w-[200px] border rounded-lg px-3 py-2">
+            <select id="tk-prio" class="border rounded-lg px-3 py-2 bg-white"><option value="High">High</option><option value="Medium" selected>Medium</option><option value="Low">Low</option></select>
+            <button id="tk-add" class="bg-black text-white font-bold px-4 py-2 rounded-lg">Assign Task</button>
+            ${(isMD() || isHR()) ? `<button id="tk-seed-7" class="bg-[#D4AF37] text-black font-bold px-4 py-2 rounded-lg">Seed 7-Day BDA Tasks</button>` : ''}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-3 flex flex-wrap gap-2 items-center">
+          <select id="tk-f-emp" class="border rounded-lg px-2.5 py-1.5 bg-white text-[11px] font-semibold">
+            <option value="ALL">All Staff (${CACHE.tasks.length})</option>
+            ${emps.map(e => `<option value="${e.id}" ${taskEmpFilter === e.id ? 'selected' : ''}>${esc(e.full_name)}</option>`).join('')}
+          </select>
+          <div class="flex flex-wrap gap-1">
+            ${['ALL','Needs Help','Pending','In Progress','Done'].map(st => `<button type="button" data-tsf="${st}" class="tsf-btn px-2.5 py-1 rounded-full text-[10px] font-bold border ${taskStatusFilter === st ? 'bg-black text-[#D4AF37] border-black' : 'bg-[#F6F6F6] text-black border-[#E2E2E2]'}">${st === 'ALL' ? 'All' : st}</button>`).join('')}
+          </div>
         </div>` : ''}
-        ${CACHE.tasks.map(t => `<div class="bg-white border border-[#E2E2E2] rounded-2xl p-4 flex justify-between items-center">
-          <div><strong class="text-sm">${esc(t.title)}</strong><div class="text-[11px] text-[#545454]">Assigned: ${esc(pName(t.assigned_to))}</div></div>
-          <span class="${t.status === 'Done' ? 'sig-green' : 'sig-red'} px-2.5 py-0.5 rounded-full text-[10px] font-bold">${esc(t.status)}</span>
-        </div>`).join('') || '<div class="bg-white rounded-2xl border p-6 text-center text-[#545454]">No tasks assigned yet.</div>'}
+
+        ${list.map(t => `<div class="bg-white border ${t.status === 'Needs Help' ? 'border-[#F5B5AC]' : 'border-[#E2E2E2]'} rounded-2xl p-4 space-y-2.5">
+          <div class="flex flex-wrap justify-between items-start gap-2">
+            <div>
+              <strong class="text-sm">${esc(t.title)}</strong>
+              <div class="text-[11px] text-[#545454] mt-0.5">Assigned: <strong>${esc(pName(t.assigned_to))}</strong>${t.due_date ? ' · Due ' + esc(t.due_date) : ''}${t.priority ? ' · ' + esc(t.priority) : ''}</div>
+            </div>
+            <span class="${statusBadge(t.status)} px-2.5 py-0.5 rounded-full text-[10px] font-bold">${esc(t.status || 'Pending')}</span>
+          </div>
+          ${isAdm ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input data-tk-note="${t.id}" value="${esc(t.notes || '')}" placeholder="Coaching / help note..." class="sm:col-span-2 bg-[#F6F6F6] border rounded-lg px-2.5 py-1.5 text-[11px]">
+            <select data-tk-st="${t.id}" class="bg-white border rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">
+              ${['Pending','In Progress','Needs Help','Done'].map(st => `<option value="${st}" ${t.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button data-tk-save="${t.id}" class="tk-save bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-lg">Save Coaching / Status</button>
+          </div>` : `
+            ${t.notes ? `<div class="bg-[#FFFDF2] border border-[#E8D58A] rounded-lg px-3 py-2 text-[11px] text-[#3D3100]"><strong>Guide / Note:</strong> ${esc(t.notes)}</div>` : ''}
+            <div class="flex flex-wrap gap-1.5">
+              <button data-tk-quick="${t.id}|In Progress" class="tk-quick border border-black bg-white text-black text-[10px] font-bold px-2.5 py-1 rounded-lg">Start</button>
+              <button data-tk-quick="${t.id}|Needs Help" class="tk-quick bg-[#E11900] text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Need Help</button>
+              <button data-tk-quick="${t.id}|Done" class="tk-quick bg-[#05944F] text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Mark Done</button>
+            </div>
+          `}
+        </div>`).join('') || '<div class="bg-white rounded-2xl border p-6 text-center text-[#545454]">No tasks match this filter yet.</div>'}
       </div>`;
+
+      const fEmp = document.getElementById('tk-f-emp');
+      if (fEmp) fEmp.addEventListener('change', () => { taskEmpFilter = fEmp.value; renderTasks(el); });
+      el.querySelectorAll('.tsf-btn').forEach(b => b.addEventListener('click', () => { taskStatusFilter = b.dataset.tsf; renderTasks(el); }));
+
+      el.querySelectorAll('.tk-save').forEach(b => b.addEventListener('click', async () => {
+        const id = b.dataset.tkSave;
+        const notes = el.querySelector(`[data-tk-note="${id}"]`).value.trim();
+        const status = el.querySelector(`[data-tk-st="${id}"]`).value;
+        const { error } = await sb.from('tasks').update({ notes, status }).eq('id', id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast('Task updated!');
+      }));
+
+      el.querySelectorAll('.tk-quick').forEach(b => b.addEventListener('click', async () => {
+        const [id, status] = b.dataset.tkQuick.split('|');
+        const { error } = await sb.from('tasks').update({ status }).eq('id', id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell();
+        toast(status === 'Needs Help' ? 'Flagged for your Team Leader!' : `Marked as ${status}!`);
+      }));
+
       const ta = document.getElementById('tk-add');
       if (ta) ta.addEventListener('click', async () => {
         const title = document.getElementById('tk-title').value.trim();
-        if (!title) return;
-        const { error } = await sb.from('tasks').insert({ title, assigned_to: document.getElementById('tk-emp').value || null });
+        if (!title) return toast('Enter a task title.', true);
+        const { error } = await sb.from('tasks').insert({
+          title,
+          assigned_to: document.getElementById('tk-emp').value || null,
+          due_date: document.getElementById('tk-due').value || null,
+          priority: document.getElementById('tk-prio').value,
+          status: 'Pending',
+          notes: document.getElementById('tk-notes').value.trim()
+        });
         if (error) return toast(error.message, true);
         await loadRoleData(); renderShell(); toast('Task assigned!');
       });
+
       const ts = document.getElementById('tk-seed-7');
       if (ts) ts.addEventListener('click', async () => {
         if (!emps.length) return toast('Create employees (EMP01–EMP03) in Staff & Attendance first.', true);
@@ -888,7 +1245,7 @@
             }
           }
         }
-        if (!rows.length) return toast('All 7-day BDA tasks are already assigned.');
+        if (!rows.length) return toast('All 7-day tasks are already assigned.');
         const { error } = await sb.from('tasks').insert(rows);
         if (error) return toast(error.message, true);
         await loadRoleData(); renderShell(); toast(`Assigned ${rows.length} training tasks!`);
@@ -1588,7 +1945,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isMasterMD ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Staff, Manager, Team Lead or Client Login</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v16-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v19-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. HR01)" class="border rounded-lg px-3 py-2 uppercase">
@@ -1853,6 +2210,745 @@
       loadVaultList();
     }
 
+
+
+    // =========================================================================
+    // TARGETS & KPIs (MANAGERS & MD FIX TARGETS; TEAM LEADS & STAFF TRACK)
+    // =========================================================================
+    function renderTargets(el) {
+      const canManage = isMD() || isHR() || isAcc();
+      const assignable = CACHE.profiles.filter(p => ['team_lead','employee'].includes(p.role));
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        ${canManage ? `<div class="bg-white rounded-2xl border-2 border-black p-4 space-y-2.5">
+          <div class="font-extrabold text-sm">🎯 Fix Target for Team Lead or Employee</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="tg-title" placeholder="Target Name (e.g. Monthly Scopus Closures)" class="sm:col-span-2 border rounded-lg px-3 py-2">
+            <select id="tg-emp" class="border rounded-lg px-3 py-2 bg-white">${assignable.map(e => `<option value="${e.id}">${esc(e.full_name)} (${esc(roleBadge(e.role))})</option>`).join('')}</select>
+            <input id="tg-val" type="number" placeholder="Target Value (e.g. 10)" class="border rounded-lg px-3 py-2 font-mono">
+            <input id="tg-unit" placeholder="Unit (Leads / Calls / INR)" value="Leads" class="border rounded-lg px-3 py-2">
+            <select id="tg-period" class="border rounded-lg px-3 py-2 bg-white"><option>Daily</option><option>Weekly</option><option selected>Monthly</option><option>Quarterly</option></select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="tg-notes" placeholder="Action plan / notes (optional)" class="flex-1 min-w-[180px] border rounded-lg px-3 py-2">
+            <button id="tg-add" class="bg-black text-[#D4AF37] font-bold px-4 py-2 rounded-xl">Set Target Live</button>
+          </div>
+        </div>` : ''}
+
+        <div class="space-y-2.5">
+          ${CACHE.targets.map(t => {
+            const tv = Number(t.target_value || 0), av = Number(t.achieved_value || 0);
+            const pct = tv > 0 ? Math.min(100, Math.round((av / tv) * 100)) : 0;
+            return `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2">
+              <div class="flex flex-wrap justify-between items-start gap-2">
+                <div>
+                  <strong class="text-sm">${esc(t.title)}</strong>
+                  <div class="text-[11px] text-[#545454]">For: <strong>${esc(pName(t.assigned_to))}</strong> · ${esc(t.period)} · ${esc(t.branch || 'All Branches')}</div>
+                </div>
+                <span class="${pct >= 100 ? 'sig-green' : (pct >= 50 ? 'bg-[#FFF8E1] border border-[#E8D58A] text-[#7A5C00]' : 'sig-red')} px-2.5 py-0.5 rounded-full text-[10px] font-bold">${pct}% Done</span>
+              </div>
+              <div class="w-full h-2.5 bg-[#EEEEEE] rounded-full overflow-hidden"><div class="h-full ${pct >= 100 ? 'bg-[#05944F]' : (pct >= 50 ? 'bg-[#D4AF37]' : 'bg-[#E11900]')}" style="width:${pct}%"></div></div>
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <span class="font-mono font-bold text-[11px]">${av.toLocaleString()} / ${tv.toLocaleString()} ${esc(t.unit || '')}</span>
+                <div class="flex items-center gap-1.5">
+                  <input data-tg-ach="${t.id}" type="number" value="${av}" class="w-24 border rounded-lg px-2 py-1 text-[11px] font-mono">
+                  <button data-tg-save="${t.id}" class="tg-save bg-[#05944F] text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Update</button>
+                </div>
+              </div>
+              ${t.notes ? `<div class="text-[11px] text-[#545454]">Note: ${esc(t.notes)}</div>` : ''}
+            </div>`;
+          }).join('') || '<div class="bg-white rounded-2xl border p-6 text-center text-[#545454]">No targets set yet.</div>'}
+        </div>
+      </div>`;
+
+      const addB = document.getElementById('tg-add');
+      if (addB) addB.addEventListener('click', async () => {
+        const title = document.getElementById('tg-title').value.trim();
+        const empId = document.getElementById('tg-emp').value;
+        const val = Number(document.getElementById('tg-val').value) || 0;
+        if (!title || !empId || val <= 0) return toast('Enter target title, staff, and positive target value.', true);
+        const empObj = CACHE.profiles.find(x => x.id === empId);
+        const { error } = await sb.from('manager_targets').insert({
+          title,
+          assigned_to: empId,
+          branch: (empObj && empObj.branch) || 'Palakkad Branch',
+          period: document.getElementById('tg-period').value,
+          target_value: val,
+          achieved_value: 0,
+          unit: document.getElementById('tg-unit').value.trim() || 'Units',
+          notes: document.getElementById('tg-notes').value.trim(),
+          created_by: profile.id
+        });
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast('Target set live!');
+      });
+
+      el.querySelectorAll('.tg-save').forEach(b => b.addEventListener('click', async () => {
+        const id = b.dataset.tgSave;
+        const ach = Number(el.querySelector(`[data-tg-ach="${id}"]`).value) || 0;
+        const t = CACHE.targets.find(x => x.id === id);
+        const status = (t && ach >= Number(t.target_value || 0)) ? 'Completed' : 'Active';
+        const { error } = await sb.from('manager_targets').update({ achieved_value: ach, status }).eq('id', id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast('Target progress updated!');
+      }));
+    }
+
+    // =========================================================================
+    // MD ORDERS, LEAD RESEARCH & PROFIT/LOSS (P&L) ANALYSIS REPORTS
+    // =========================================================================
+    function renderReports(el) {
+      const mdUser = isMD();
+      const managers = CACHE.profiles.filter(p => ['hr_manager','accounts_manager'].includes(p.role));
+      const allRev = CACHE.reports.filter(r => r.record_type === 'pnl_report').reduce((s, r) => s + Number(r.revenue || 0), 0);
+      const allExp = CACHE.reports.filter(r => r.record_type === 'pnl_report').reduce((s, r) => s + Number(r.expenses || 0), 0);
+      const net = allRev - allExp;
+      const margin = allRev > 0 ? Math.round((net / allRev) * 100) : 0;
+      const tLeads = CACHE.reports.reduce((s, r) => s + Number(r.leads_generated || 0), 0);
+      const tConv = CACHE.reports.reduce((s, r) => s + Number(r.conversions || 0), 0);
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Total Revenue</div><div class="text-xl font-extrabold text-[#05944F] mt-1">${fmtINR(allRev)}</div></div>
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Total Expenses</div><div class="text-xl font-extrabold text-[#E11900] mt-1">${fmtINR(allExp)}</div></div>
+          <div class="bg-white rounded-2xl border ${net >= 0 ? 'border-[#9AD9B8]' : 'border-[#F5B5AC]'} p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Net Profit / Loss</div><div class="text-xl font-extrabold mt-1 ${net >= 0 ? 'text-[#05944F]' : 'text-[#E11900]'}">${fmtINR(net)} (${margin}%)</div></div>
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[10px] font-bold uppercase text-[#545454]">Leads / Conversions</div><div class="text-xl font-extrabold mt-1">${tLeads} / ${tConv}</div></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border-2 border-black p-4 space-y-2.5">
+          <div class="font-extrabold text-sm">${mdUser ? 'Send Order to Manager (or Log P&amp;L / Research)' : 'Submit Report to MD (P&amp;L / Lead Research / Summary)'}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="rp-type" class="border rounded-lg px-3 py-2 bg-white font-semibold">
+              ${mdUser ? `<option value="md_order">📋 Order to Manager (MD Directive)</option>` : ''}
+              <option value="pnl_report">💰 Profit &amp; Loss Analysis</option>
+              <option value="lead_research">🔎 Data Research &amp; Lead Gen</option>
+              <option value="ops_summary">📑 Operations Report to MD</option>
+            </select>
+            <input id="rp-title" placeholder="Title (e.g. Palakkad Dec P&L / Q1 Lead Plan)" class="sm:col-span-2 border rounded-lg px-3 py-2">
+            <select id="rp-branch" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="All Branches (HQ)">All Branches (HQ)</option>
+              ${BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('')}
+            </select>
+            ${mdUser ? `<select id="rp-to" class="border rounded-lg px-3 py-2 bg-white sm:col-span-2"><option value="">All Managers</option>${managers.map(m => `<option value="${m.id}">${esc(m.full_name)} (${esc(roleBadge(m.role))})</option>`).join('')}</select>` : `<div class="sm:col-span-2 text-[11px] text-[#545454] flex items-center">Delivered privately to Managing Director (MD)</div>`}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <input id="rp-rev" type="number" placeholder="Revenue (INR)" class="border rounded-lg px-3 py-2 font-mono">
+            <input id="rp-exp" type="number" placeholder="Expenses (INR)" class="border rounded-lg px-3 py-2 font-mono">
+            <input id="rp-leads" type="number" placeholder="Leads Generated" class="border rounded-lg px-3 py-2 font-mono">
+            <input id="rp-conv" type="number" placeholder="Conversions" class="border rounded-lg px-3 py-2 font-mono">
+          </div>
+          <div id="rp-live-calc" class="text-[11px] font-bold text-[#545454]"></div>
+          <textarea id="rp-sum" rows="3" placeholder="Detailed findings, research summary, action steps, or order instructions..." class="w-full border rounded-lg px-3 py-2"></textarea>
+          <button id="rp-submit" class="bg-black text-[#D4AF37] font-bold px-4 py-2.5 rounded-xl">${mdUser ? 'Post Order / Entry' : 'Submit Report to MD'}</button>
+        </div>
+
+        <div class="space-y-2.5">
+          ${CACHE.reports.map(r => {
+            const rNet = Number(r.revenue || 0) - Number(r.expenses || 0);
+            const rLbl = { md_order: '📋 MD ORDER', pnl_report: '💰 P&L REPORT', lead_research: '🔎 LEAD RESEARCH', ops_summary: '📑 OPS REPORT' }[r.record_type] || r.record_type;
+            return `<div class="bg-white rounded-2xl border ${r.record_type === 'md_order' && r.status !== 'Done' ? 'border-[#F5B5AC]' : 'border-[#E2E2E2]'} p-4 space-y-2">
+              <div class="flex flex-wrap justify-between items-start gap-2">
+                <div>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-black text-[#D4AF37]">${rLbl}</span>
+                  <strong class="text-sm ml-1.5">${esc(r.title)}</strong>
+                  <div class="text-[10px] text-[#545454] mt-0.5">By: ${esc(r.author_name || 'Management')} · ${esc(r.branch || 'All Branches')} · ${esc((r.created_at || '').slice(0,10))}</div>
+                </div>
+                <span class="${['Done','Reviewed'].includes(r.status) ? 'sig-green' : 'sig-red'} px-2.5 py-0.5 rounded-full text-[10px] font-bold">${esc(r.status || 'Open')}</span>
+              </div>
+              ${(Number(r.revenue||0) || Number(r.expenses||0) || Number(r.leads_generated||0)) ? `<div class="flex flex-wrap gap-2 text-[11px] font-mono">
+                <span class="bg-[#F6F6F6] px-2.5 py-1 rounded-lg">Rev: <strong>${fmtINR(r.revenue)}</strong></span>
+                <span class="bg-[#F6F6F6] px-2.5 py-1 rounded-lg">Exp: <strong>${fmtINR(r.expenses)}</strong></span>
+                <span class="${rNet >= 0 ? 'sig-green' : 'sig-red'} px-2.5 py-1 rounded-lg font-bold">Net: ${fmtINR(rNet)}</span>
+                <span class="bg-[#F6F6F6] px-2.5 py-1 rounded-lg">Leads: <strong>${r.leads_generated || 0}</strong> · Conv: <strong>${r.conversions || 0}</strong></span>
+              </div>` : ''}
+              <div class="text-[11px] text-[#333] whitespace-pre-wrap">${esc(r.summary || '')}</div>
+              ${r.md_feedback ? `<div class="bg-[#FFFDF2] border border-[#E8D58A] rounded-lg px-3 py-2 text-[11px]"><strong>MD Feedback:</strong> ${esc(r.md_feedback)}</div>` : ''}
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${mdUser ? `<input data-fb="${r.id}" value="${esc(r.md_feedback || '')}" placeholder="Write MD feedback..." class="flex-1 min-w-[160px] border rounded-lg px-2.5 py-1 text-[11px]">
+                  <button data-rp-act="${r.id}|Reviewed" class="rp-act bg-[#05944F] text-white text-[10px] font-bold px-3 py-1 rounded-lg">Save &amp; Mark Reviewed</button>`
+                : (r.record_type === 'md_order' && r.status !== 'Done' ? `<button data-rp-act="${r.id}|In Progress" class="rp-act border border-black bg-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Mark In Progress</button>
+                  <button data-rp-act="${r.id}|Done" class="rp-act bg-[#05944F] text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Mark Completed</button>` : '')}
+              </div>
+            </div>`;
+          }).join('') || '<div class="bg-white rounded-2xl border p-6 text-center text-[#545454]">No MD orders or P&amp;L reports yet.</div>'}
+        </div>
+      </div>`;
+
+      const calc = () => {
+        const rv = Number(document.getElementById('rp-rev').value) || 0;
+        const ex = Number(document.getElementById('rp-exp').value) || 0;
+        const ld = Number(document.getElementById('rp-leads').value) || 0;
+        const cv = Number(document.getElementById('rp-conv').value) || 0;
+        const nt = rv - ex;
+        const mg = rv > 0 ? Math.round((nt / rv) * 100) : 0;
+        const cr = ld > 0 ? Math.round((cv / ld) * 100) : 0;
+        document.getElementById('rp-live-calc').innerHTML = (rv || ex || ld || cv)
+          ? `Live Preview: <span class="${nt >= 0 ? 'text-[#05944F]' : 'text-[#E11900]'}">Net ${fmtINR(nt)} (${mg}% margin)</span>${ld ? ` · Conversion Rate: <strong>${cr}%</strong>` : ''}`
+          : '';
+      };
+      ['rp-rev','rp-exp','rp-leads','rp-conv'].forEach(id => document.getElementById(id).addEventListener('input', calc));
+
+      document.getElementById('rp-submit').addEventListener('click', async () => {
+        const title = document.getElementById('rp-title').value.trim();
+        if (!title) return toast('Enter a title.', true);
+        const rtype = document.getElementById('rp-type').value;
+        const toEl = document.getElementById('rp-to');
+        const { error } = await sb.from('management_reports').insert({
+          record_type: rtype,
+          title,
+          branch: document.getElementById('rp-branch').value,
+          assigned_to: toEl && toEl.value ? toEl.value : null,
+          author_id: profile.id,
+          author_name: profile.full_name,
+          author_role: profile.role,
+          revenue: Number(document.getElementById('rp-rev').value) || 0,
+          expenses: Number(document.getElementById('rp-exp').value) || 0,
+          leads_generated: Number(document.getElementById('rp-leads').value) || 0,
+          conversions: Number(document.getElementById('rp-conv').value) || 0,
+          summary: document.getElementById('rp-sum').value.trim(),
+          status: rtype === 'md_order' ? 'Open' : 'Submitted'
+        });
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast(rtype === 'md_order' ? 'Order sent to Manager!' : 'Report submitted to MD!');
+      });
+
+      el.querySelectorAll('.rp-act').forEach(b => b.addEventListener('click', async () => {
+        const [id, status] = b.dataset.rpAct.split('|');
+        const payload = { status };
+        const fbEl = el.querySelector(`[data-fb="${id}"]`);
+        if (fbEl) payload.md_feedback = fbEl.value.trim();
+        const { error } = await sb.from('management_reports').update(payload).eq('id', id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast('Updated!');
+      }));
+    }
+
+    // =========================================================================
+    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v19-live)
+    // =========================================================================
+    const HR_STAGES = ['New', 'Screening', 'Interview', 'Selected', 'Offer Sent', 'Hired', 'On Hold', 'Rejected'];
+    let hrCandFilterStage = 'ALL';
+    let hrCandSearch = '';
+
+    function stageBadgeCls(stage) {
+      if (stage === 'Hired' || stage === 'Selected') return 'bg-[#EEF8F2] text-[#05944F] border-[#9AD9B8]';
+      if (stage === 'Offer Sent') return 'bg-[#FFF9E6] text-[#8A6D1C] border-[#D4AF37]';
+      if (stage === 'Interview' || stage === 'Screening') return 'bg-[#EEF2FF] text-[#1D4ED8] border-[#BFDBFE]';
+      if (stage === 'Rejected') return 'bg-[#FFF0EE] text-[#E11900] border-[#F5B5AC]';
+      return 'bg-[#F6F6F6] text-[#545454] border-[#E2E2E2]';
+    }
+
+    function renderRecruitment(el) {
+      const canEdit = profile.role === 'admin' || isHR();
+      const all = CACHE.candidates || [];
+      const total = all.length;
+      const inPipeline = all.filter(c => ['New', 'Screening', 'Interview'].includes(c.stage)).length;
+      const selectedCnt = all.filter(c => ['Selected', 'Offer Sent'].includes(c.stage)).length;
+      const hiredCnt = all.filter(c => c.stage === 'Hired').length;
+
+      const filtered = all.filter(c => {
+        if (hrCandFilterStage !== 'ALL' && c.stage !== hrCandFilterStage) return false;
+        if (hrCandSearch) {
+          const q = hrCandSearch.toLowerCase();
+          const hay = `${c.full_name} ${c.role_applied} ${c.branch} ${c.phone} ${c.email} ${c.source}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const branchOpts = BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('') + '<option value="All Branches (HQ)">All Branches (HQ)</option>';
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">HR Talent &amp; Hiring Pipeline</div>
+            <h3 class="text-xl font-extrabold mt-0.5">Recruitment &amp; CV Management</h3>
+            <p class="text-xs text-neutral-300 mt-0.5">Add new candidates, upload resumes/CVs (PDF, DOC, DOCX), track interview stages &amp; hiring across branches.</p>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v19-live</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#545454]">Total Candidates</div>
+            <div class="text-2xl font-extrabold mt-1">${total}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#BFDBFE] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#1D4ED8]">Screening / Interview</div>
+            <div class="text-2xl font-extrabold mt-1 text-[#1D4ED8]">${inPipeline}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#D4AF37] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#8A6D1C]">Selected / Offer Sent</div>
+            <div class="text-2xl font-extrabold mt-1 text-[#8A6D1C]">${selectedCnt}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#9AD9B8] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#05944F]">Hired</div>
+            <div class="text-2xl font-extrabold mt-1 text-[#05944F]">${hiredCnt}</div>
+          </div>
+        </div>
+
+        ${canEdit ? `<form id="cand-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-extrabold text-sm">Add New Candidate &amp; Upload Resume / CV</h4>
+            <span class="text-[10px] text-[#545454]">Private bucket: <code>portal-files/hr_resumes/</code> (max 10 MB)</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <input id="cd-name" required placeholder="Candidate Full Name *" class="border rounded-lg px-3 py-2">
+            <input id="cd-role" required placeholder="Role Applied (e.g. BDA, Team Lead) *" class="border rounded-lg px-3 py-2">
+            <select id="cd-branch" class="border rounded-lg px-3 py-2 bg-white">${branchOpts}</select>
+            <select id="cd-stage" class="border rounded-lg px-3 py-2 bg-white font-semibold">
+              ${HR_STAGES.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}
+            </select>
+            <input id="cd-phone" placeholder="Phone / WhatsApp" class="border rounded-lg px-3 py-2">
+            <input id="cd-email" type="email" placeholder="Email Address" class="border rounded-lg px-3 py-2">
+            <input id="cd-exp" placeholder="Experience (e.g. 2 yrs Sales)" class="border rounded-lg px-3 py-2">
+            <input id="cd-sal" placeholder="Expected Salary (e.g. ₹25,000/mo)" class="border rounded-lg px-3 py-2">
+            <select id="cd-source" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="Direct">Source: Direct</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Naukri">Naukri</option>
+              <option value="Indeed">Indeed</option>
+              <option value="Referral">Employee Referral</option>
+              <option value="Campus">Campus Drive</option>
+              <option value="Instagram / Social">Instagram / Social</option>
+            </select>
+            <input id="cd-intdate" type="date" title="Interview Date" class="border rounded-lg px-3 py-2">
+            <input id="cd-cv-url" placeholder="Optional External CV / Drive Link" class="border rounded-lg px-3 py-2 sm:col-span-2">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+            <label class="block border border-dashed border-[#D4AF37] bg-[#FFF9E6] rounded-xl px-3 py-2.5 cursor-pointer">
+              <span class="font-bold text-[#8A6D1C] block text-[11px]">Upload Resume / CV (PDF, DOC, DOCX · Max 10 MB)</span>
+              <input id="cd-cv-file" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="mt-1 text-[11px] w-full">
+            </label>
+            <textarea id="cd-notes" rows="2" placeholder="Interviewer notes, notice period, strengths, remarks..." class="border rounded-lg px-3 py-2 w-full"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button id="cd-submit" type="submit" class="bg-black text-[#D4AF37] font-bold px-5 py-2.5 rounded-xl">+ Save Candidate</button>
+          </div>
+        </form>` : ''}
+
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 flex flex-wrap gap-2 items-center justify-between">
+          <div class="flex flex-wrap gap-1.5 items-center">
+            <button type="button" data-cd-stage="ALL" class="cd-st-btn px-2.5 py-1 rounded-full border font-bold text-[10px] ${hrCandFilterStage === 'ALL' ? 'bg-black text-[#D4AF37] border-black' : 'bg-white text-[#545454] border-[#E2E2E2]'}">All (${total})</button>
+            ${HR_STAGES.map(s => {
+              const cnt = all.filter(c => c.stage === s).length;
+              return `<button type="button" data-cd-stage="${esc(s)}" class="cd-st-btn px-2.5 py-1 rounded-full border font-bold text-[10px] ${hrCandFilterStage === s ? 'bg-black text-[#D4AF37] border-black' : 'bg-white text-[#545454] border-[#E2E2E2]'}">${esc(s)} (${cnt})</button>`;
+            }).join('')}
+          </div>
+          <input id="cd-search" value="${esc(hrCandSearch)}" placeholder="Search name, role, branch..." class="border rounded-lg px-3 py-1.5 text-xs w-full sm:w-56">
+        </div>
+
+        <div class="space-y-2.5">
+          ${filtered.length ? filtered.map(c => `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2.5">
+            <div class="flex flex-wrap justify-between items-start gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-extrabold text-sm">${esc(c.full_name)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${stageBadgeCls(c.stage)}">${esc(c.stage)}</span>
+                </div>
+                <div class="text-[11px] text-[#545454] mt-0.5">
+                  <strong>${esc(c.role_applied)}</strong> · ${esc(c.branch || 'Palakkad Branch')} · Source: ${esc(c.source || 'Direct')}
+                  ${c.experience ? ` · Exp: ${esc(c.experience)}` : ''}
+                  ${c.expected_salary ? ` · Expected: ${esc(c.expected_salary)}` : ''}
+                </div>
+                <div class="text-[11px] text-[#545454] mt-0.5">
+                  ${c.phone ? `📞 ${esc(c.phone)}` : ''}${c.phone && c.email ? ' · ' : ''}${c.email ? `✉️ ${esc(c.email)}` : ''}
+                  ${c.interview_date ? ` · 🗓️ Interview: <strong>${esc(c.interview_date)}</strong>` : ''}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${c.resume_path ? `<button type="button" data-cv-path="${esc(c.resume_path)}" class="cd-view-cv bg-[#FFF9E6] border border-[#D4AF37] text-[#8A6D1C] font-bold px-3 py-1.5 rounded-lg text-[11px]">View CV ↗</button>` : ''}
+                ${c.resume_url ? `<a href="${esc(c.resume_url)}" target="_blank" rel="noopener" class="bg-[#EEF2FF] border border-[#BFDBFE] text-[#1D4ED8] font-bold px-3 py-1.5 rounded-lg text-[11px]">CV Link ↗</a>` : ''}
+                ${canEdit ? `<select data-cd-id="${esc(c.id)}" class="cd-stage-sel border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
+                  ${HR_STAGES.map(s => `<option value="${esc(s)}" ${c.stage === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+                </select>
+                <button type="button" data-cd-del="${esc(c.id)}" class="cd-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}
+              </div>
+            </div>
+            ${c.resume_name ? `<div class="text-[10px] text-[#545454]">Attached file: <span class="font-mono">${esc(c.resume_name)}</span></div>` : ''}
+            ${c.notes ? `<div class="bg-[#F6F6F6] rounded-xl px-3 py-2 text-[11px] text-[#333]">${esc(c.notes)}</div>` : ''}
+          </div>`).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No candidates match the current filter yet.</div>`}
+        </div>
+      </div>`;
+
+      el.querySelectorAll('.cd-st-btn').forEach(b => b.addEventListener('click', () => {
+        hrCandFilterStage = b.dataset.cdStage;
+        renderRecruitment(el);
+      }));
+      const srch = el.querySelector('#cd-search');
+      if (srch) srch.addEventListener('input', () => { hrCandSearch = srch.value; renderRecruitment(el); });
+
+      el.querySelectorAll('.cd-view-cv').forEach(b => b.addEventListener('click', async () => {
+        const { data, error } = await sb.storage.from('portal-files').createSignedUrl(b.dataset.cvPath, 300);
+        if (error || !data?.signedUrl) return toast(error?.message || 'Could not open CV', true);
+        window.open(data.signedUrl, '_blank', 'noopener');
+      }));
+
+      el.querySelectorAll('.cd-stage-sel').forEach(sel => sel.addEventListener('change', async () => {
+        const { error } = await sb.from('hr_candidates').update({ stage: sel.value }).eq('id', sel.dataset.cdId);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderRecruitment(el); toast('Stage updated!');
+      }));
+
+      el.querySelectorAll('.cd-del').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('Remove this candidate record?')) return;
+        const cand = CACHE.candidates.find(x => x.id === b.dataset.cdDel);
+        if (cand?.resume_path) {
+          try { await sb.storage.from('portal-files').remove([cand.resume_path]); } catch (_) {}
+        }
+        const { error } = await sb.from('hr_candidates').delete().eq('id', b.dataset.cdDel);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderRecruitment(el); toast('Candidate removed');
+      }));
+
+      const form = el.querySelector('#cand-form');
+      if (form) form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = el.querySelector('#cd-submit');
+        btn.disabled = true; btn.textContent = 'Saving...';
+        try {
+          let resume_path = '';
+          let resume_name = '';
+          const fileInput = el.querySelector('#cd-cv-file');
+          const f = fileInput?.files?.[0];
+          if (f) {
+            if (f.size > 10 * 1024 * 1024) {
+              btn.disabled = false; btn.textContent = '+ Save Candidate';
+              return toast('CV file must be 10 MB or smaller', true);
+            }
+            const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const path = `hr_resumes/${Date.now()}_${safeName}`;
+            const { error: upErr } = await sb.storage.from('portal-files').upload(path, f, { upsert: false });
+            if (upErr) {
+              btn.disabled = false; btn.textContent = '+ Save Candidate';
+              return toast('CV upload failed: ' + upErr.message, true);
+            }
+            resume_path = path;
+            resume_name = f.name;
+          }
+          const payload = {
+            full_name: el.querySelector('#cd-name').value.trim(),
+            role_applied: el.querySelector('#cd-role').value.trim(),
+            branch: el.querySelector('#cd-branch').value,
+            stage: el.querySelector('#cd-stage').value,
+            phone: el.querySelector('#cd-phone').value.trim(),
+            email: el.querySelector('#cd-email').value.trim(),
+            experience: el.querySelector('#cd-exp').value.trim(),
+            expected_salary: el.querySelector('#cd-sal').value.trim(),
+            source: el.querySelector('#cd-source').value,
+            interview_date: el.querySelector('#cd-intdate').value,
+            resume_url: el.querySelector('#cd-cv-url').value.trim(),
+            resume_path,
+            resume_name,
+            notes: el.querySelector('#cd-notes').value.trim(),
+            created_by: profile.id
+          };
+          const { error } = await sb.from('hr_candidates').insert(payload);
+          if (error) return toast(error.message, true);
+          await loadRoleData();
+          renderRecruitment(el);
+          toast('Candidate saved!');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = '+ Save Candidate'; }
+        }
+      });
+    }
+
+    // =========================================================================
+    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v19-live)
+    // =========================================================================
+    let perfRoleFilter = 'ALL';
+    let perfBranchFilter = 'ALL';
+
+    function perfStatsFor(personId) {
+      const attDays = new Set(CACHE.attendance.filter(a => a.emp_id === personId).map(a => a.work_date)).size;
+      const myTasks = CACHE.tasks.filter(t => t.assigned_to === personId);
+      const doneTasks = myTasks.filter(t => t.status === 'Done' || t.status === 'Completed').length;
+      const taskPct = myTasks.length ? Math.round((doneTasks / myTasks.length) * 100) : 0;
+      const myTargets = CACHE.targets.filter(t => t.assigned_to === personId);
+      let targetPct = 0;
+      if (myTargets.length) {
+        const vals = myTargets.map(t => {
+          const goal = Number(t.target_value || t.goal_value || 0);
+          const done = Number(t.achieved_value || t.current_value || 0);
+          return goal > 0 ? Math.min(150, Math.round((done / goal) * 100)) : 0;
+        });
+        targetPct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+      }
+      const myRevs = (CACHE.reviews || []).filter(r => r.profile_id === personId);
+      const latestRev = myRevs.length ? Number(myRevs[0].overall_rating || 0) : null;
+      return { attDays, taskTotal: myTasks.length, doneTasks, taskPct, targetTotal: myTargets.length, targetPct, revCount: myRevs.length, latestRev };
+    }
+
+    function roleLabelShort(role) {
+      if (role === 'admin') return 'MD';
+      if (role === 'hr_manager') return 'HR Manager';
+      if (role === 'accounts_manager') return 'Accounts Mgr';
+      if (role === 'team_lead') return 'Team Lead';
+      if (role === 'employee') return 'Employee';
+      return role || 'Staff';
+    }
+
+    function renderPerformance(el) {
+      const isTop = profile.role === 'admin' || isHR();
+      const isLead = isTL();
+      const myBranch = profile.branch || 'Palakkad Branch';
+
+      const allStaff = CACHE.profiles.filter(p => ['hr_manager', 'accounts_manager', 'team_lead', 'employee'].includes(p.role));
+      const reviewable = isTop
+        ? allStaff
+        : isLead
+          ? allStaff.filter(p => p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBranch)
+          : [];
+
+      const leaderboardSource = isTop
+        ? allStaff.filter(p => (perfRoleFilter === 'ALL' || p.role === perfRoleFilter) && (perfBranchFilter === 'ALL' || (p.branch || 'Palakkad Branch') === perfBranchFilter))
+        : isLead
+          ? allStaff.filter(p => (p.id === profile.id) || (p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBranch))
+          : allStaff.filter(p => p.id === profile.id);
+
+      const allReviews = CACHE.reviews || [];
+      const visibleReviews = isTop
+        ? allReviews.filter(r => {
+            if (perfBranchFilter !== 'ALL' && (r.branch || 'Palakkad Branch') !== perfBranchFilter) return false;
+            if (perfRoleFilter !== 'ALL') {
+              const p = CACHE.profiles.find(x => x.id === r.profile_id);
+              if (!p || p.role !== perfRoleFilter) return false;
+            }
+            return true;
+          })
+        : isLead
+          ? allReviews.filter(r => r.profile_id === profile.id || ((r.branch || 'Palakkad Branch') === myBranch && r.status !== 'Draft'))
+          : allReviews.filter(r => r.profile_id === profile.id && r.status !== 'Draft');
+
+      const avgRating = visibleReviews.length
+        ? (visibleReviews.reduce((s, r) => s + Number(r.overall_rating || 0), 0) / visibleReviews.length).toFixed(2)
+        : '—';
+      const acknowledgedCnt = visibleReviews.filter(r => r.status === 'Acknowledged').length;
+
+      const leaderRows = leaderboardSource.map(p => ({ p, st: perfStatsFor(p.id) }))
+        .sort((a, b) => (b.st.latestRev ?? -1) - (a.st.latestRev ?? -1) || b.st.taskPct - a.st.taskPct);
+
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="bg-black text-white rounded-2xl p-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">${isTop ? 'Company-Wide HR Performance Management' : isLead ? 'Branch Team Performance' : 'My HR Performance Scorecard'}</div>
+            <h3 class="text-xl font-extrabold mt-0.5">${isTop ? 'Performance Reviews &amp; Scorecards' : isLead ? `${esc(myBranch)} Performance` : esc(profile.full_name)}</h3>
+            <p class="text-xs text-neutral-300 mt-0.5">${isTop ? 'Evaluate Employees, Team Leaders &amp; Managers with live attendance, task &amp; target metrics.' : isLead ? 'Track and review your branch team members alongside your own scorecard.' : 'Track your attendance, task completion, targets &amp; HR appraisals.'}</p>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v19-live</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#545454]">People Tracked</div>
+            <div class="text-2xl font-extrabold mt-1">${leaderboardSource.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#D4AF37] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#8A6D1C]">Average Rating</div>
+            <div class="text-2xl font-extrabold mt-1 text-[#8A6D1C]">${avgRating}${avgRating !== '—' ? ' / 5' : ''}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#545454]">Reviews Logged</div>
+            <div class="text-2xl font-extrabold mt-1">${visibleReviews.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#9AD9B8] p-4">
+            <div class="text-[10px] font-bold uppercase text-[#05944F]">Acknowledged</div>
+            <div class="text-2xl font-extrabold mt-1 text-[#05944F]">${acknowledgedCnt}</div>
+          </div>
+        </div>
+
+        ${isTop ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-3 flex flex-wrap gap-2 items-center">
+          <select id="pf-role-flt" class="border rounded-lg px-3 py-1.5 bg-white font-semibold text-xs">
+            <option value="ALL" ${perfRoleFilter === 'ALL' ? 'selected' : ''}>All Roles (Managers, TLs &amp; Staff)</option>
+            <option value="hr_manager" ${perfRoleFilter === 'hr_manager' ? 'selected' : ''}>HR Managers</option>
+            <option value="accounts_manager" ${perfRoleFilter === 'accounts_manager' ? 'selected' : ''}>Accounts Managers</option>
+            <option value="team_lead" ${perfRoleFilter === 'team_lead' ? 'selected' : ''}>Team Leaders</option>
+            <option value="employee" ${perfRoleFilter === 'employee' ? 'selected' : ''}>Employees</option>
+          </select>
+          <select id="pf-branch-flt" class="border rounded-lg px-3 py-1.5 bg-white font-semibold text-xs">
+            <option value="ALL" ${perfBranchFilter === 'ALL' ? 'selected' : ''}>All Branches</option>
+            <option value="All Branches (HQ)" ${perfBranchFilter === 'All Branches (HQ)' ? 'selected' : ''}>All Branches (HQ)</option>
+            ${BRANCHES.map(b => `<option value="${esc(b)}" ${perfBranchFilter === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+          </select>
+        </div>` : ''}
+
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#E2E2E2] font-extrabold text-sm">Live Scorecard Leaderboard</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-[#F6F6F6] text-[10px] uppercase text-[#545454]">
+                <tr>
+                  <th class="px-3 py-2.5">Name</th>
+                  <th class="px-3 py-2.5">Role</th>
+                  <th class="px-3 py-2.5">Branch</th>
+                  <th class="px-3 py-2.5 text-right">Attendance</th>
+                  <th class="px-3 py-2.5 text-right">Tasks Done</th>
+                  <th class="px-3 py-2.5 text-right">Targets</th>
+                  <th class="px-3 py-2.5 text-right">Latest Rating</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EEEEEE]">
+                ${leaderRows.map(({ p, st }) => `<tr class="hover:bg-[#FAFAFA]">
+                  <td class="px-3 py-2.5 font-bold">${esc(p.full_name)} <span class="text-[10px] font-mono text-[#545454]">${esc(p.emp_code || '')}</span></td>
+                  <td class="px-3 py-2.5">${esc(roleLabelShort(p.role))}</td>
+                  <td class="px-3 py-2.5 text-[#545454]">${esc(p.branch || 'Palakkad Branch')}</td>
+                  <td class="px-3 py-2.5 text-right font-semibold">${st.attDays} d</td>
+                  <td class="px-3 py-2.5 text-right">${st.doneTasks}/${st.taskTotal} <span class="font-bold text-[#05944F]">(${st.taskPct}%)</span></td>
+                  <td class="px-3 py-2.5 text-right">${st.targetTotal ? `${st.targetPct}%` : '—'}</td>
+                  <td class="px-3 py-2.5 text-right font-extrabold ${st.latestRev !== null ? (st.latestRev >= 4 ? 'text-[#05944F]' : st.latestRev >= 3 ? 'text-[#8A6D1C]' : 'text-[#E11900]') : 'text-[#999]'}">${st.latestRev !== null ? `${st.latestRev.toFixed(1)} / 5` : 'Pending'}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        ${reviewable.length ? `<form id="pf-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h4 class="font-extrabold text-sm">+ Add HR Performance Review</h4>
+            <div class="text-xs font-extrabold text-[#8A6D1C] bg-[#FFF9E6] border border-[#D4AF37] px-3 py-1 rounded-full">Auto Overall: <span id="pf-auto-overall">4.0</span> / 5.0</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <select id="pf-person" required class="border rounded-lg px-3 py-2 bg-white font-semibold sm:col-span-2">
+              ${reviewable.map(p => `<option value="${esc(p.id)}" data-branch="${esc(p.branch || 'Palakkad Branch')}">${esc(p.full_name)} (${esc(roleLabelShort(p.role))} · ${esc(p.branch || 'Palakkad Branch')})</option>`).join('')}
+            </select>
+            <input id="pf-period" required value="${esc(new Date().toLocaleString('en-IN', { month: 'short', year: 'numeric' }))}" placeholder="Review Period (e.g. Dec 2026)" class="border rounded-lg px-3 py-2">
+            <select id="pf-status" class="border rounded-lg px-3 py-2 bg-white font-semibold">
+              <option value="Published">Publish to Employee</option>
+              <option value="Draft">Save as Draft</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <label class="text-[10px] font-bold uppercase text-[#545454]">Attendance (1–5)
+              <input id="pf-att" type="number" min="1" max="5" step="0.5" value="4" class="pf-score mt-1 w-full border rounded-lg px-3 py-2 text-xs text-black font-bold">
+            </label>
+            <label class="text-[10px] font-bold uppercase text-[#545454]">Work Quality (1–5)
+              <input id="pf-qual" type="number" min="1" max="5" step="0.5" value="4" class="pf-score mt-1 w-full border rounded-lg px-3 py-2 text-xs text-black font-bold">
+            </label>
+            <label class="text-[10px] font-bold uppercase text-[#545454]">Targets / KPIs (1–5)
+              <input id="pf-tgt" type="number" min="1" max="5" step="0.5" value="4" class="pf-score mt-1 w-full border rounded-lg px-3 py-2 text-xs text-black font-bold">
+            </label>
+            <label class="text-[10px] font-bold uppercase text-[#545454]">Teamwork / Conduct (1–5)
+              <input id="pf-tw" type="number" min="1" max="5" step="0.5" value="4" class="pf-score mt-1 w-full border rounded-lg px-3 py-2 text-xs text-black font-bold">
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <textarea id="pf-str" rows="2" placeholder="Key Strengths..." class="border rounded-lg px-3 py-2 w-full"></textarea>
+            <textarea id="pf-imp" rows="2" placeholder="Areas to Improve..." class="border rounded-lg px-3 py-2 w-full"></textarea>
+            <textarea id="pf-act" rows="2" placeholder="Action Plan / Next Period Goals..." class="border rounded-lg px-3 py-2 w-full"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button id="pf-submit" type="submit" class="bg-black text-[#D4AF37] font-bold px-5 py-2.5 rounded-xl">Save Performance Review</button>
+          </div>
+        </form>` : ''}
+
+        <div class="space-y-2.5">
+          <div class="font-extrabold text-sm">Review History</div>
+          ${visibleReviews.length ? visibleReviews.map(r => {
+            const person = CACHE.profiles.find(x => x.id === r.profile_id);
+            const isOwner = r.profile_id === profile.id;
+            const badgeCls = r.status === 'Acknowledged' ? 'bg-[#EEF8F2] text-[#05944F] border-[#9AD9B8]' : r.status === 'Draft' ? 'bg-[#F6F6F6] text-[#545454] border-[#E2E2E2]' : 'bg-[#FFF9E6] text-[#8A6D1C] border-[#D4AF37]';
+            return `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2">
+              <div class="flex flex-wrap justify-between items-start gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-sm">${esc(person?.full_name || 'Staff Member')}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black text-[#D4AF37]">${esc(r.review_period)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}">${esc(r.status)}</span>
+                  </div>
+                  <div class="text-[11px] text-[#545454] mt-0.5">${esc(person ? roleLabelShort(person.role) : '')} · ${esc(r.branch || 'Palakkad Branch')} · Reviewed by ${esc(r.reviewer_name || 'HR')}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="text-lg font-extrabold text-[#05944F]">${Number(r.overall_rating || 0).toFixed(1)}<span class="text-[11px] text-[#545454] font-semibold"> / 5</span></div>
+                  ${isTop ? `<button type="button" data-pf-del="${esc(r.id)}" class="pf-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-[#F6F6F6] rounded-xl p-2.5">
+                <div>Attendance: <strong>${esc(r.attendance_score)}</strong></div>
+                <div>Quality: <strong>${esc(r.quality_score)}</strong></div>
+                <div>Targets: <strong>${esc(r.target_score)}</strong></div>
+                <div>Teamwork: <strong>${esc(r.teamwork_score)}</strong></div>
+              </div>
+              ${(r.strengths || r.improvements || r.action_plan) ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                ${r.strengths ? `<div class="bg-[#EEF8F2] rounded-xl p-2.5"><strong class="text-[#05944F]">Strengths:</strong> ${esc(r.strengths)}</div>` : ''}
+                ${r.improvements ? `<div class="bg-[#FFF9E6] rounded-xl p-2.5"><strong class="text-[#8A6D1C]">Improve:</strong> ${esc(r.improvements)}</div>` : ''}
+                ${r.action_plan ? `<div class="bg-[#EEF2FF] rounded-xl p-2.5"><strong class="text-[#1D4ED8]">Action Plan:</strong> ${esc(r.action_plan)}</div>` : ''}
+              </div>` : ''}
+              ${r.employee_comment ? `<div class="bg-[#FAFAFA] border border-[#E2E2E2] rounded-xl p-2.5 text-[11px]"><strong>Employee Comment:</strong> ${esc(r.employee_comment)}</div>` : ''}
+              ${isOwner && r.status === 'Published' ? `<div class="flex flex-wrap gap-2 items-center pt-1">
+                <input data-pf-cmt="${esc(r.id)}" placeholder="Add your comment or reflection (optional)..." class="border rounded-lg px-3 py-1.5 text-xs flex-1 min-w-[200px]">
+                <button type="button" data-pf-ack="${esc(r.id)}" class="pf-ack bg-[#05944F] text-white font-bold px-3.5 py-1.5 rounded-lg text-xs">Acknowledge Review</button>
+              </div>` : ''}
+              ${isTop && r.status === 'Draft' ? `<button type="button" data-pf-pub="${esc(r.id)}" class="pf-pub bg-black text-[#D4AF37] font-bold px-3 py-1.5 rounded-lg text-[10px]">Publish Now</button>` : ''}
+            </div>`;
+          }).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No performance reviews logged yet.</div>`}
+        </div>
+      </div>`;
+
+      const rf = el.querySelector('#pf-role-flt');
+      if (rf) rf.addEventListener('change', () => { perfRoleFilter = rf.value; renderPerformance(el); });
+      const bf = el.querySelector('#pf-branch-flt');
+      if (bf) bf.addEventListener('change', () => { perfBranchFilter = bf.value; renderPerformance(el); });
+
+      const calcAuto = () => {
+        const a = Number(el.querySelector('#pf-att')?.value || 0);
+        const q = Number(el.querySelector('#pf-qual')?.value || 0);
+        const t = Number(el.querySelector('#pf-tgt')?.value || 0);
+        const w = Number(el.querySelector('#pf-tw')?.value || 0);
+        const avg = ((a + q + t + w) / 4).toFixed(1);
+        const out = el.querySelector('#pf-auto-overall');
+        if (out) out.textContent = avg;
+        return Number(avg);
+      };
+      el.querySelectorAll('.pf-score').forEach(inp => inp.addEventListener('input', calcAuto));
+
+      const form = el.querySelector('#pf-form');
+      if (form) form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const sel = el.querySelector('#pf-person');
+        const branch = sel.options[sel.selectedIndex]?.dataset?.branch || 'Palakkad Branch';
+        const overall = calcAuto();
+        const payload = {
+          profile_id: sel.value,
+          reviewer_id: profile.id,
+          reviewer_name: profile.full_name,
+          review_period: el.querySelector('#pf-period').value.trim(),
+          branch,
+          overall_rating: overall,
+          attendance_score: Number(el.querySelector('#pf-att').value || 0),
+          quality_score: Number(el.querySelector('#pf-qual').value || 0),
+          target_score: Number(el.querySelector('#pf-tgt').value || 0),
+          teamwork_score: Number(el.querySelector('#pf-tw').value || 0),
+          strengths: el.querySelector('#pf-str').value.trim(),
+          improvements: el.querySelector('#pf-imp').value.trim(),
+          action_plan: el.querySelector('#pf-act').value.trim(),
+          status: el.querySelector('#pf-status').value
+        };
+        const { error } = await sb.from('hr_performance_reviews').insert(payload);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderPerformance(el); toast('Performance review saved!');
+      });
+
+      el.querySelectorAll('.pf-ack').forEach(b => b.addEventListener('click', async () => {
+        const id = b.dataset.pfAck;
+        const cmt = el.querySelector(`[data-pf-cmt="${id}"]`)?.value.trim() || '';
+        const { error } = await sb.from('hr_performance_reviews').update({ status: 'Acknowledged', employee_comment: cmt }).eq('id', id);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderPerformance(el); toast('Review acknowledged!');
+      }));
+
+      el.querySelectorAll('.pf-pub').forEach(b => b.addEventListener('click', async () => {
+        const { error } = await sb.from('hr_performance_reviews').update({ status: 'Published' }).eq('id', b.dataset.pfPub);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderPerformance(el); toast('Review published!');
+      }));
+
+      el.querySelectorAll('.pf-del').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('Delete this performance review?')) return;
+        const { error } = await sb.from('hr_performance_reviews').delete().eq('id', b.dataset.pfDel);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderPerformance(el); toast('Review deleted');
+      }));
+    }
 
     // =========================================================================
     // BRANCH GROUP CHAT (WHATSAPP-STYLE MESSAGING & MEETINGS)
