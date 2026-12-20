@@ -492,29 +492,57 @@
     // =========================================================================
     // WORK IDs & CLIENTS
     // =========================================================================
+    function safeHttpUrl(u) {
+      const s = String(u || '').trim();
+      return /^https?:\/\/.+/i.test(s) ? s : '';
+    }
+
     function renderWork(el) {
       const isAdm = profile.role === 'admin';
       const emps = CACHE.profiles.filter(p => p.role === 'employee');
       const cls = CACHE.profiles.filter(p => p.role === 'client');
       el.innerHTML = `
-        <div class="flex justify-between items-center mb-4">
-          <p class="text-xs text-[#545454]">${isAdm ? 'Manage Work IDs, assigned staff, R&D status, and journal updates.' : 'Your assigned client accounts — update remarks live.'}</p>
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <p class="text-xs text-[#545454]">${isAdm ? 'Manage Work IDs, assigned staff, lead Excel/Google Sheet links, R&amp;D status, and journal updates.' : 'Your assigned client accounts — open your Lead Sheet link and update remarks live.'}</p>
           ${isAdm ? `<button id="add-work-btn" class="bg-black text-white text-xs font-bold px-4 py-2 rounded-xl">+ New Work ID</button>` : ''}
         </div>
         <div class="space-y-3 text-xs">
-          ${CACHE.work.map(w => `<div class="bg-white border border-[#E2E2E2] rounded-2xl p-4 space-y-2">
-            <div class="flex flex-wrap justify-between gap-2">
-              <div><strong class="text-sm">${esc(pName(w.client_id))}</strong> · <span class="font-mono font-bold ${w.work_id ? 'text-[#05944F]' : 'text-[#E11900]'}">${esc(w.work_id || 'Pending Work ID')}</span></div>
-              <span class="text-[#545454]">Coordinator: <strong>${esc(pName(w.assigned_emp_id))}</strong></span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input data-w-rnd="${w.id}" value="${esc(w.rnd_status || '')}" placeholder="R&D Status" class="border rounded-lg px-2.5 py-1.5" ${!isAdm ? 'readonly' : ''}>
-              <input data-w-jr="${w.id}" value="${esc(w.journal_status || '')}" placeholder="Journal Status" class="border rounded-lg px-2.5 py-1.5" ${!isAdm ? 'readonly' : ''}>
-              <input data-w-rem="${w.id}" value="${esc(w.remarks || '')}" placeholder="Remarks" class="border rounded-lg px-2.5 py-1.5">
-            </div>
-            <button data-w-save="${w.id}" class="w-save bg-black text-white font-bold px-3.5 py-1.5 rounded-lg">Save Update</button>
-          </div>`).join('') || '<div class="bg-white rounded-2xl border p-6 text-center text-[#545454]">No client work records yet.</div>'}
+          ${CACHE.work.map(w => {
+            const sheetUrl = safeHttpUrl(w.lead_sheet_url);
+            return `<div class="bg-white border border-[#E2E2E2] rounded-2xl p-4 space-y-2.5">
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <div><strong class="text-sm">${esc(pName(w.client_id))}</strong> · <span class="font-mono font-bold ${w.work_id ? 'text-[#05944F]' : 'text-[#E11900]'}">${esc(w.work_id || 'Pending Work ID')}</span>${w.service_name ? ` <span class="text-[#545454]">· ${esc(w.service_name)}</span>` : ''}</div>
+                <span class="text-[#545454]">Coordinator: <strong>${esc(pName(w.assigned_emp_id))}</strong></span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input data-w-rnd="${w.id}" value="${esc(w.rnd_status || '')}" placeholder="R&amp;D Status" class="border border-[#E2E2E2] rounded-lg px-2.5 py-1.5" ${!isAdm ? 'readonly' : ''}>
+                <input data-w-jr="${w.id}" value="${esc(w.journal_status || '')}" placeholder="Journal Status" class="border border-[#E2E2E2] rounded-lg px-2.5 py-1.5" ${!isAdm ? 'readonly' : ''}>
+                <input data-w-rem="${w.id}" value="${esc(w.remarks || '')}" placeholder="Remarks" class="border border-[#E2E2E2] rounded-lg px-2.5 py-1.5">
+              </div>
+              <div class="bg-[#F6F6F6] border border-[#E2E2E2] rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="text-[10px] font-bold uppercase text-[#545454] mb-1">Lead Data Excel / Google Sheet Link</div>
+                  ${isAdm
+                    ? `<input data-w-sheet="${w.id}" type="url" value="${esc(w.lead_sheet_url || '')}" placeholder="Paste Google Sheet / OneDrive Excel link (https://...)" class="w-full bg-white border border-[#E2E2E2] rounded-lg px-2.5 py-1.5 text-[11px]">`
+                    : (sheetUrl
+                        ? `<div class="text-[11px] font-mono text-[#545454] truncate">${esc(sheetUrl)}</div>`
+                        : `<div class="text-[11px] text-[#E11900] font-semibold">No lead sheet link assigned yet.</div>`)
+                  }
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${sheetUrl ? `<a href="${esc(sheetUrl)}" target="_blank" rel="noopener" class="bg-[#05944F] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center whitespace-nowrap">Open Sheet ↗</a><button type="button" data-copy-sheet="${esc(sheetUrl)}" class="copy-sheet border border-black bg-white text-black text-[11px] font-bold px-2.5 py-1.5 rounded-lg whitespace-nowrap">Copy</button>` : ''}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button data-w-save="${w.id}" class="w-save bg-black text-white font-bold px-3.5 py-1.5 rounded-lg">Save Update</button>
+              </div>
+            </div>`;
+          }).join('') || '<div class="bg-white rounded-2xl border p-6 text-center text-[#545454]">No client work records yet.</div>'}
         </div>`;
+
+      el.querySelectorAll('.copy-sheet').forEach(b => b.addEventListener('click', () => {
+        copyToClipboard(b.dataset.copySheet, 'Lead Sheet Link');
+      }));
 
       el.querySelectorAll('.w-save').forEach(b => b.addEventListener('click', async () => {
         const id = b.dataset.wSave;
@@ -522,10 +550,16 @@
         if (isAdm) {
           payload.rnd_status = el.querySelector(`[data-w-rnd="${id}"]`).value.trim();
           payload.journal_status = el.querySelector(`[data-w-jr="${id}"]`).value.trim();
+          const sheetEl = el.querySelector(`[data-w-sheet="${id}"]`);
+          const rawUrl = sheetEl ? sheetEl.value.trim() : '';
+          if (rawUrl && !safeHttpUrl(rawUrl)) {
+            return toast('Lead Sheet URL must start with https:// or http://', true);
+          }
+          payload.lead_sheet_url = rawUrl;
         }
         const { error } = await sb.from('client_work').update(payload).eq('id', id);
         if (error) return toast(error.message, true);
-        await loadRoleData(); toast('Saved live to Supabase!');
+        await loadRoleData(); renderShell(); toast('Saved live to Supabase!');
       }));
 
       const addB = document.getElementById('add-work-btn');
@@ -536,16 +570,25 @@
           <input id="nw-wid" placeholder="Work ID (e.g. WK-IS-2026-01)" class="w-full border rounded-lg px-3 py-2">
           <input id="nw-srv" placeholder="Service Name" class="w-full border rounded-lg px-3 py-2">
           <div class="grid grid-cols-2 gap-2"><input id="nw-amt" type="number" placeholder="Total Fee" class="border rounded-lg px-3 py-2"><input id="nw-days" type="number" placeholder="Balance Days" class="border rounded-lg px-3 py-2"></div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-[#545454] mb-1">Lead Data Excel / Google Sheet Link (Optional)</label>
+            <input id="nw-sheet" type="url" placeholder="https://docs.google.com/spreadsheets/..." class="w-full border rounded-lg px-3 py-2">
+          </div>
           <button id="nw-save" class="w-full bg-black text-white font-bold py-2.5 rounded-lg">Create Work Record</button>
         </div>`);
         document.getElementById('nw-save').addEventListener('click', async () => {
+          const rawUrl = document.getElementById('nw-sheet').value.trim();
+          if (rawUrl && !safeHttpUrl(rawUrl)) {
+            return toast('Lead Sheet URL must start with https:// or http://', true);
+          }
           const { error } = await sb.from('client_work').insert({
             client_id: document.getElementById('nw-cl').value || null,
             assigned_emp_id: document.getElementById('nw-emp').value || null,
             work_id: document.getElementById('nw-wid').value.trim(),
             service_name: document.getElementById('nw-srv').value.trim(),
             quoted_amount: Number(document.getElementById('nw-amt').value) || 0,
-            balance_days: Number(document.getElementById('nw-days').value) || 30
+            balance_days: Number(document.getElementById('nw-days').value) || 30,
+            lead_sheet_url: rawUrl
           });
           if (error) return toast(error.message, true);
           closeModal(); await loadRoleData(); renderShell(); toast('Work ID created!');
@@ -1389,7 +1432,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v8-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v9-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. EMP01)" class="border rounded-lg px-3 py-2 uppercase">
