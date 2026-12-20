@@ -216,6 +216,9 @@
     document.getElementById('modal-overlay').addEventListener('click', e => { if (e.target.id === 'modal-overlay') closeModal(); });
     function copyText(txt) { navigator.clipboard?.writeText(txt).then(() => toast('Copied!')).catch(() => toast('Copy failed', true)); }
     function pName(id) { const p = CACHE.profiles.find(x => x.id === id); return p ? p.full_name : (id ? 'Assigned Staff' : 'Unassigned'); }
+    const BRANCHES = ['Palakkad Branch', 'Mysore (HQ)', 'Delhi', 'Mumbai', 'Kolkata', 'Germany', 'Abu Dhabi (UAE)', 'Canada'];
+    function pBranch(id) { const p = CACHE.profiles.find(x => x.id === id); return (p && p.branch) ? p.branch : 'Palakkad Branch'; }
+    let activeBranchFilter = 'ALL';
 
     // =========================================================================
     // LOGIN / PUBLIC QUOTE SWITCHER
@@ -377,7 +380,7 @@
       document.getElementById('page-sub').textContent = profile.role === 'admin' ? 'Employer Master Control · Encrypted RLS' : (profile.designation || profile.role.toUpperCase());
       document.getElementById('side-role').textContent = profile.role === 'admin' ? 'Employer / MD Console' : (profile.role === 'employee' ? 'Employee Workspace' : 'PhD Scholar Portal');
       document.getElementById('side-name').textContent = profile.full_name;
-      document.getElementById('side-code').textContent = profile.login_code || profile.email || profile.role;
+      document.getElementById('side-code').textContent = [profile.login_code || profile.email || profile.role, profile.role !== 'client' ? (profile.branch || 'Palakkad Branch') : ''].filter(Boolean).join(' · ');
       document.getElementById('side-avatar').textContent = (profile.full_name || 'IS').slice(0, 2).toUpperCase();
 
       const mkBtn = t => `<button data-tab="${t.id}" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${tab === t.id ? 'bg-white text-black' : 'text-neutral-300 hover:bg-white/10'}"><i data-lucide="${t.icon}" class="w-4 h-4 shrink-0"></i><span class="truncate">${t.label}</span></button>`;
@@ -527,7 +530,7 @@
             return `<div class="bg-white border border-[#E2E2E2] rounded-2xl p-4 space-y-2.5">
               <div class="flex flex-wrap justify-between items-center gap-2">
                 <div><strong class="text-sm">${esc(pName(w.client_id))}</strong> · <span class="font-mono font-bold ${w.work_id ? 'text-[#05944F]' : 'text-[#E11900]'}">${esc(w.work_id || 'Pending Work ID')}</span>${w.service_name ? ` <span class="text-[#545454]">· ${esc(w.service_name)}</span>` : ''}</div>
-                <span class="text-[#545454]">Coordinator: <strong>${esc(pName(w.assigned_emp_id))}</strong></span>
+                <span class="text-[#545454]">Coordinator: <strong>${esc(pName(w.assigned_emp_id))}</strong>${w.assigned_emp_id ? ` <span class="bg-[#F6F6F6] border border-[#E2E2E2] px-2 py-0.5 rounded-full text-[10px] font-semibold ml-1">${esc(pBranch(w.assigned_emp_id))}</span>` : ''}</span>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input data-w-rnd="${w.id}" value="${esc(w.rnd_status || '')}" placeholder="R&amp;D Status" class="border border-[#E2E2E2] rounded-lg px-2.5 py-1.5" ${!isAdm ? 'readonly' : ''}>
@@ -1444,17 +1447,34 @@
 
     function renderTeam(el) {
       const isAdm = profile.role === 'admin';
+      const usedBranches = Array.from(new Set([...BRANCHES, ...CACHE.profiles.map(p => p.branch).filter(Boolean)]));
+      const filteredProfiles = activeBranchFilter === 'ALL'
+        ? CACHE.profiles
+        : CACHE.profiles.filter(p => (p.branch || 'Palakkad Branch') === activeBranchFilter);
+      const filteredAtt = activeBranchFilter === 'ALL'
+        ? CACHE.attendance
+        : CACHE.attendance.filter(a => pBranch(a.emp_id) === activeBranchFilter);
+
+      const branchCounts = {};
+      CACHE.profiles.forEach(p => {
+        const b = p.branch || 'Palakkad Branch';
+        branchCounts[b] = (branchCounts[b] || 0) + 1;
+      });
+
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v11-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v13-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
-            <input id="nu-code" placeholder="Username (e.g. EMP01)" class="border rounded-lg px-3 py-2 uppercase">
+            <input id="nu-code" placeholder="Username (e.g. EMP05)" class="border rounded-lg px-3 py-2 uppercase">
             <select id="nu-role" class="border rounded-lg px-3 py-2 bg-white">
               <option value="employee">Employee (Staff)</option>
               <option value="client">Client (Scholar)</option>
-              <option value="admin">Admin (MD)</option>
+              <option value="admin">Admin / Manager</option>
+            </select>
+            <select id="nu-branch" class="border rounded-lg px-3 py-2 bg-white">
+              ${usedBranches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('')}
             </select>
             <input id="nu-desig" placeholder="Designation" value="Business Development Associate" class="border rounded-lg px-3 py-2">
             <input id="nu-pass" type="password" placeholder="Set Password (min 6)" class="border rounded-lg px-3 py-2">
@@ -1467,28 +1487,64 @@
             <button type="button" data-qf="Nandhakes P S|EMP03|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Nandhakes P S</button>
           </div>
         </div>` : ''}
+
+        <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2">
+          <div class="text-[10px] font-bold uppercase text-[#545454]">Filter Staff &amp; Attendance by Branch</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-bf="ALL" class="bf-btn px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${activeBranchFilter === 'ALL' ? 'bg-black text-[#D4AF37] border-black' : 'bg-[#F6F6F6] text-black border-[#E2E2E2]'}">All Branches (${CACHE.profiles.length})</button>
+            ${usedBranches.filter(b => branchCounts[b] > 0 || b === activeBranchFilter).map(b => `<button type="button" data-bf="${esc(b)}" class="bf-btn px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${activeBranchFilter === b ? 'bg-black text-[#D4AF37] border-black' : 'bg-[#F6F6F6] text-black border-[#E2E2E2]'}">${esc(b)} (${branchCounts[b] || 0})</button>`).join('')}
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2.5">
-            <h3 class="font-extrabold text-sm">All Registered Profiles (${CACHE.profiles.length})</h3>
-            ${CACHE.profiles.map(p => `<div class="bg-[#F6F6F6] rounded-xl p-3 space-y-2">
-              <div class="flex justify-between items-start gap-2">
-                <div><strong>${esc(p.full_name)}</strong> <span class="font-mono text-[10px] text-[#545454]">(${esc(p.login_code || '-')})</span><div class="text-[10px] text-[#545454]">${esc(p.designation || p.email || '')}</div></div>
-                <span class="bg-black text-[#D4AF37] px-2.5 py-0.5 rounded-full text-[10px] font-bold h-fit">${esc(p.role)}</span>
-              </div>
-              ${isAdm && p.id !== profile.id ? `<div class="flex gap-1.5">
-                <input id="rp-${p.id}" type="password" placeholder="New password (min 6)" class="flex-1 bg-white border rounded-lg px-2.5 py-1 text-[11px]">
-                <button data-rp="${p.id}" class="rp-btn bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Reset Password</button>
-              </div>` : ''}
-            </div>`).join('')}
+            <h3 class="font-extrabold text-sm">Registered Profiles (${filteredProfiles.length})${activeBranchFilter !== 'ALL' ? ` · ${esc(activeBranchFilter)}` : ''}</h3>
+            ${filteredProfiles.map(p => {
+              const curBranch = p.branch || 'Palakkad Branch';
+              return `<div class="bg-[#F6F6F6] rounded-xl p-3 space-y-2">
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <strong>${esc(p.full_name)}</strong> <span class="font-mono text-[10px] text-[#545454]">(${esc(p.login_code || '-')})</span>
+                    <div class="text-[10px] text-[#545454]">${esc(p.designation || p.email || '')}</div>
+                    <div class="mt-1"><span class="inline-block bg-white border border-[#E2E2E2] text-[10px] font-bold px-2 py-0.5 rounded-full">📍 ${esc(curBranch)}</span></div>
+                  </div>
+                  <span class="bg-black text-[#D4AF37] px-2.5 py-0.5 rounded-full text-[10px] font-bold h-fit">${esc(p.role)}</span>
+                </div>
+                ${isAdm ? `<div class="flex flex-wrap gap-1.5">
+                  <select id="br-${p.id}" class="flex-1 min-w-[140px] bg-white border rounded-lg px-2 py-1 text-[11px]">
+                    ${usedBranches.map(b => `<option value="${esc(b)}" ${b === curBranch ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+                  </select>
+                  <button data-br-save="${p.id}" class="br-save bg-[#05944F] text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Save Branch</button>
+                </div>` : ''}
+                ${isAdm && p.id !== profile.id ? `<div class="flex gap-1.5">
+                  <input id="rp-${p.id}" type="password" placeholder="New password (min 6)" class="flex-1 bg-white border rounded-lg px-2.5 py-1 text-[11px]">
+                  <button data-rp="${p.id}" class="rp-btn bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Reset Password</button>
+                </div>` : ''}
+              </div>`;
+            }).join('') || '<div class="text-[#545454] py-4 text-center">No profiles assigned to this branch yet.</div>'}
           </div>
           <div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2">
-            <h3 class="font-extrabold text-sm">Live Attendance Log</h3>
-            ${CACHE.attendance.map(a => `<div class="bg-[#F6F6F6] rounded-xl p-2.5 flex justify-between"><strong>${esc(pName(a.emp_id))}</strong><span class="font-mono">${esc(a.work_date)} · ${esc(a.punch_in)} – ${esc(a.punch_out || 'Active')}</span></div>`).join('') || '<div class="text-[#545454]">No attendance records yet.</div>'}
+            <h3 class="font-extrabold text-sm">Live Attendance Log${activeBranchFilter !== 'ALL' ? ` · ${esc(activeBranchFilter)}` : ''}</h3>
+            ${filteredAtt.map(a => `<div class="bg-[#F6F6F6] rounded-xl p-2.5 flex flex-wrap justify-between gap-1"><div><strong>${esc(pName(a.emp_id))}</strong> <span class="text-[10px] text-[#545454]">· ${esc(pBranch(a.emp_id))}</span></div><span class="font-mono">${esc(a.work_date)} · ${esc(a.punch_in)} – ${esc(a.punch_out || 'Active')}</span></div>`).join('') || '<div class="text-[#545454]">No attendance records for this filter yet.</div>'}
           </div>
         </div>
       </div>`;
 
+      el.querySelectorAll('.bf-btn').forEach(b => b.addEventListener('click', () => {
+        activeBranchFilter = b.dataset.bf;
+        renderTeam(el);
+      }));
+
       if (!isAdm) return;
+
+      el.querySelectorAll('.br-save').forEach(b => b.addEventListener('click', async () => {
+        const uid = b.dataset.brSave;
+        const newBranch = document.getElementById('br-' + uid).value;
+        const { error } = await sb.from('profiles').update({ branch: newBranch }).eq('id', uid);
+        if (error) return toast(error.message, true);
+        await loadRoleData(); renderShell(); toast(`Branch updated to ${newBranch}!`);
+      }));
+
       el.querySelectorAll('.qf-btn').forEach(b => b.addEventListener('click', () => {
         const [n, c, r, d] = b.dataset.qf.split('|');
         document.getElementById('nu-name').value = n;
@@ -1497,6 +1553,7 @@
         document.getElementById('nu-desig').value = d;
         document.getElementById('nu-pass').focus();
       }));
+
       async function callAdminUsers(payload) {
         const { data: { session } } = await sb.auth.getSession();
         const token = session?.access_token || '';
@@ -1522,30 +1579,32 @@
         const full_name = document.getElementById('nu-name').value.trim();
         const username = document.getElementById('nu-code').value.trim();
         const role = document.getElementById('nu-role').value;
+        const branch = document.getElementById('nu-branch').value;
         const designation = document.getElementById('nu-desig').value.trim();
         const password = document.getElementById('nu-pass').value;
         if (!full_name || !username || password.length < 6) return toast('Enter name, username & password (6+ chars).', true);
         try {
           await callAdminUsers({ action: 'create', full_name, username, role, designation, password });
-          await loadRoleData(); renderShell(); toast(`Created ${username.toUpperCase()} (${full_name})!`);
+          await sb.from('profiles').update({ branch }).eq('login_code', username.toUpperCase());
+          await loadRoleData(); renderShell(); toast(`Created ${username.toUpperCase()} (${full_name}) in ${branch}!`);
         } catch (err) {
           toast(err.message, true);
         }
       });
+
       el.querySelectorAll('.rp-btn').forEach(b => b.addEventListener('click', async () => {
         const pw = document.getElementById('rp-' + b.dataset.rp).value;
         if (pw.length < 6) return toast('Password must be at least 6 characters.', true);
         try {
           await callAdminUsers({ action: 'reset_password', user_id: b.dataset.rp, password: pw });
           document.getElementById('rp-' + b.dataset.rp).value = '';
-          toast('Password updated live!');
+          toast('Password reset successfully!');
         } catch (err) {
           toast(err.message, true);
         }
       }));
     }
 
-    let selectedVaultOwner = null;
     async function renderFiles(el) {
       const isAdm = profile.role === 'admin';
       if (!selectedVaultOwner) selectedVaultOwner = profile.id;
@@ -1706,7 +1765,6 @@
         <div class="bg-white border border-[#E2E2E2] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
           <div><strong>Mysore (HQ):</strong> Srirangapattana Taluk, Mandya 571606</div>
           <div><strong>Palakkad Branch:</strong> English Church Rd, Kunathurmedu 678001</div>
-          <div><strong>Palakkad (Ahalia):</strong> Kozhippara, Pudussery East 678557</div>
           <div><strong>Delhi:</strong> Sector 14 Dwarka, New Delhi 110078</div>
           <div><strong>Mumbai:</strong> Opera House, Girgaon 400004</div>
           <div><strong>Kolkata:</strong> Jadavpur, Kolkata 700032</div>
