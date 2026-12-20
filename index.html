@@ -339,7 +339,7 @@
     const ROLE_ORDER = ['admin', 'hr_manager', 'accounts_manager', 'team_lead', 'employee', 'client'];
     function roleBadge(r) { return (ROLE_META[r] && ROLE_META[r].short) || String(r || '').toUpperCase(); }
     function isTrueMD() { return profile?.role === 'admin'; }
-    function isMD() { return profile?.role === 'admin' || String(profile?.emp_code || '').trim().toUpperCase() === 'ACC01'; }
+    function isMD() { return profile?.role === 'admin' || String(profile?.login_code || '').trim().toUpperCase() === 'ACC01'; }
     function isHR() { return profile?.role === 'hr_manager'; }
     function isAcc() { return profile?.role === 'accounts_manager'; }
     function isTL() { return profile?.role === 'team_lead'; }
