@@ -338,7 +338,8 @@
     };
     const ROLE_ORDER = ['admin', 'hr_manager', 'accounts_manager', 'team_lead', 'employee', 'client'];
     function roleBadge(r) { return (ROLE_META[r] && ROLE_META[r].short) || String(r || '').toUpperCase(); }
-    function isMD() { return profile?.role === 'admin'; }
+    function isTrueMD() { return profile?.role === 'admin'; }
+    function isMD() { return profile?.role === 'admin' || String(profile?.emp_code || '').trim().toUpperCase() === 'ACC01'; }
     function isHR() { return profile?.role === 'hr_manager'; }
     function isAcc() { return profile?.role === 'accounts_manager'; }
     function isTL() { return profile?.role === 'team_lead'; }
@@ -624,7 +625,7 @@
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
     function getTabs() {
-      if (profile.role === 'admin') return ADMIN_TABS;
+      if (isMD()) return ADMIN_TABS;
       if (profile.role === 'hr_manager') return HR_TABS;
       if (profile.role === 'accounts_manager') return ACC_TABS;
       if (profile.role === 'team_lead') return TL_TABS;
@@ -637,7 +638,7 @@
       const cur = tabs.find(t => t.id === tab) || tabs[0];
       tab = cur.id;
       document.getElementById('page-title').textContent = cur.label;
-      document.getElementById('page-sub').textContent = isMD() ? 'Employer Master Control · Encrypted RLS' : ((profile.designation || roleBadge(profile.role)) + (profile.role !== 'client' ? ' · ' + (isAllBranchMgr() ? 'All Branches' : (profile.branch || 'Palakkad Branch')) : ''));
+      document.getElementById('page-sub').textContent = isTrueMD() ? 'Employer Master Control · Encrypted RLS' : ((profile.designation || roleBadge(profile.role)) + (isMD() ? ' · Full Portal Access (All 8 Branches)' : (profile.role !== 'client' ? ' · ' + (isAllBranchMgr() ? 'All Branches' : (profile.branch || 'Palakkad Branch')) : '')));
       document.getElementById('side-role').textContent = (ROLE_META[profile.role] && ROLE_META[profile.role].console) || 'Portal';
       document.getElementById('side-name').textContent = profile.full_name;
       document.getElementById('side-code').textContent = [profile.login_code || profile.email || profile.role, profile.role !== 'client' ? (profile.branch || 'Palakkad Branch') : ''].filter(Boolean).join(' · ');
@@ -678,7 +679,7 @@
     // DASHBOARDS (ADMIN / EMPLOYEE / CLIENT)
     // =========================================================================
     function renderDashboard(el) {
-      if (isHR() || isAcc()) {
+      if (isHR() || (isAcc() && !isMD())) {
         const mdOrders = CACHE.reports.filter(r => r.record_type === 'md_order');
         const openOrders = mdOrders.filter(r => r.status !== 'Done' && r.status !== 'Reviewed').length;
         const pnlReports = CACHE.reports.filter(r => r.record_type === 'pnl_report');
@@ -1463,7 +1464,7 @@
       const m1 = Math.round(amt * 0.30), m2 = Math.round(amt * 0.40), m3 = amt - m1 - m2;
       const validDate = new Date(Date.now() + (Number(validDays) || 7) * 86400000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const who = clientName || 'Sir/Madam';
-      const isMDUser = profile.role === 'admin' || /ashiq/i.test(String(profile.full_name || ''));
+      const isMDUser = isMD() || /ashiq/i.test(String(profile.full_name || ''));
       const empName = isMDUser ? 'Inspire Solution Management Department' : (profile.full_name || 'Inspire Solution Management Department');
       const empRole = isMDUser ? 'Client Relations & Academic Advisory' : ((profile.designation || 'Academic Consultant') + (profile.login_code ? ` (${profile.login_code})` : ''));
       const highlights = getServiceHighlights(srv);
@@ -1817,7 +1818,7 @@
     }
 
     function renderServices(el) {
-      const isAdm = profile.role === 'admin';
+      const isAdm = isMD();
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 space-y-2.5">
           <div class="font-extrabold text-sm">Add or Update Service &amp; Rate (Updates Public Quote Instantly)</div>
@@ -2085,7 +2086,7 @@
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isMasterMD ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
           <h3 class="font-extrabold text-sm">Create New Staff, Manager, Team Lead or Client Login</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v25-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v26-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
             <input id="nu-code" placeholder="Username (e.g. HR01)" class="border rounded-lg px-3 py-2 uppercase">
@@ -2261,7 +2262,7 @@
     }
 
     async function renderFiles(el) {
-      const isAdm = profile.role === 'admin' || isHR() || isAcc();
+      const isAdm = isMD() || isHR() || isAcc();
       const canSeeBranch = isTL();
       const myBranch = profile.branch || 'Palakkad Branch';
       if (!selectedVaultOwner) selectedVaultOwner = profile.id;
@@ -2315,7 +2316,7 @@
             </div>
             <div class="flex items-center gap-2">
               <button data-open-f="${esc(fullPath)}" class="open-vault-f bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Open / Download</button>
-              ${profile.role === 'admin' ? `<button data-del-f="${esc(fullPath)}" class="del-vault-f sig-red px-2.5 py-1 rounded-lg text-[10px] font-bold">Delete</button>` : ''}
+              ${isMD() ? `<button data-del-f="${esc(fullPath)}" class="del-vault-f sig-red px-2.5 py-1 rounded-lg text-[10px] font-bold">Delete</button>` : ''}
             </div>
           </div>`;
         }).join('');
@@ -2568,7 +2569,7 @@
     }
 
     // =========================================================================
-    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v25-live)
+    // HR RECRUITMENT, CANDIDATES & CV UPLOADS (v26-live)
     // =========================================================================
     const HR_STAGES = ['New', 'Screening', 'Interview', 'Selected', 'Offer Sent', 'Hired', 'On Hold', 'Rejected'];
     let hrCandFilterStage = 'ALL';
@@ -2583,7 +2584,7 @@
     }
 
     function renderRecruitment(el) {
-      const canEdit = profile.role === 'admin' || isHR();
+      const canEdit = isMD() || isHR();
       const all = CACHE.candidates || [];
       const total = all.length;
       const inPipeline = all.filter(c => ['New', 'Screening', 'Interview'].includes(c.stage)).length;
@@ -2609,7 +2610,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Recruitment &amp; CV Management</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Add new candidates, upload resumes/CVs (PDF, DOC, DOCX), track interview stages &amp; hiring across branches.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v26-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2706,7 +2707,7 @@
                 ${canEdit ? `<select data-cd-id="${esc(c.id)}" class="cd-stage-sel border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
                   ${HR_STAGES.map(s => `<option value="${esc(s)}" ${c.stage === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
                 </select>
-                ${profile.role === 'admin' ? `<button type="button" data-cd-del="${esc(c.id)}" class="cd-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
+                ${isMD() ? `<button type="button" data-cd-del="${esc(c.id)}" class="cd-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
               </div>
             </div>
             ${c.resume_name ? `<div class="text-[10px] text-[#545454]">Attached file: <span class="font-mono">${esc(c.resume_name)}</span></div>` : ''}
@@ -2797,7 +2798,7 @@
     }
 
     // =========================================================================
-    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v25-live)
+    // HR PERFORMANCE MANAGEMENT — EMPLOYEES, TEAM LEADS & MANAGERS (v26-live)
     // =========================================================================
     let perfRoleFilter = 'ALL';
     let perfBranchFilter = 'ALL';
@@ -2832,7 +2833,7 @@
     }
 
     function renderPerformance(el) {
-      const isTop = profile.role === 'admin' || isHR();
+      const isTop = isMD() || isHR();
       const isLead = isTL();
       const myBranch = profile.branch || 'Palakkad Branch';
 
@@ -2878,7 +2879,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${isTop ? 'Performance Reviews &amp; Scorecards' : isLead ? `${esc(myBranch)} Performance` : esc(profile.full_name)}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${isTop ? 'Evaluate Employees, Team Leaders &amp; Managers with live attendance, task &amp; target metrics.' : isLead ? 'Track and review your branch team members alongside your own scorecard.' : 'Track your attendance, task completion, targets &amp; HR appraisals.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v26-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3002,7 +3003,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <div class="text-lg font-extrabold text-[#05944F]">${Number(r.overall_rating || 0).toFixed(1)}<span class="text-[11px] text-[#545454] font-semibold"> / 5</span></div>
-                  ${profile.role === 'admin' ? `<button type="button" data-pf-del="${esc(r.id)}" class="pf-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+                  ${isMD() ? `<button type="button" data-pf-del="${esc(r.id)}" class="pf-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
                 </div>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-[#F6F6F6] rounded-xl p-2.5">
@@ -3094,7 +3095,7 @@
     }
 
     // =========================================================================
-    // HR ONBOARDING CHECKLISTS (v25-live)
+    // HR ONBOARDING CHECKLISTS (v26-live)
     // =========================================================================
     const DEFAULT_ONB_ITEMS = [
       'Offer Letter Signed & Returned',
@@ -3107,10 +3108,10 @@
     ];
 
     function renderOnboarding(el) {
-      const canCreate = profile.role === 'admin' || isHR() || isTL();
+      const canCreate = isMD() || isHR() || isTL();
       const myBranch = profile.branch || 'Palakkad Branch';
       const all = (CACHE.onboarding || []).filter(r =>
-        profile.role === 'admin' || isHR() || (isTL() && (r.branch || 'Palakkad Branch') === myBranch) || r.profile_id === profile.id
+        isMD() || isHR() || (isTL() && (r.branch || 'Palakkad Branch') === myBranch) || r.profile_id === profile.id
       );
       const completedCnt = all.filter(r => r.status === 'Completed').length;
       const inProgCnt = all.length - completedCnt;
@@ -3123,7 +3124,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Onboarding Checklists</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Track documents, portal setup, induction, and training progress for every new joiner.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v26-live</span>
         </div>
 
         <div class="grid grid-cols-3 gap-3">
@@ -3159,7 +3160,7 @@
                   </div>
                   <div class="text-[11px] text-[#545454] mt-0.5">${esc(rec.role_title)} · ${esc(rec.branch)}${rec.joining_date ? ` · Joining: <strong>${esc(rec.joining_date)}</strong>` : ''}${rec.mentor_name ? ` · Mentor: ${esc(rec.mentor_name)}` : ''}</div>
                 </div>
-                ${profile.role === 'admin' ? `<button type="button" data-ob-del="${esc(rec.id)}" class="ob-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+                ${isMD() ? `<button type="button" data-ob-del="${esc(rec.id)}" class="ob-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
               </div>
               <div class="w-full h-2 bg-[#EEEEEE] rounded-full overflow-hidden"><div class="h-full bg-[#05944F] transition-all" style="width:${pct}%"></div></div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -3213,7 +3214,7 @@
     }
 
     // =========================================================================
-    // HR OFFER LETTERS + DIRECT A4 PDF GENERATOR (v25-live)
+    // HR OFFER LETTERS + DIRECT A4 PDF GENERATOR (v26-live)
     // =========================================================================
     function downloadOfferPDF(o) {
       if (!window.jspdf || !window.jspdf.jsPDF) return toast('PDF generator not loaded yet — refresh and retry.', true);
@@ -3281,7 +3282,7 @@
     }
 
     function renderOffers(el) {
-      const canEdit = profile.role === 'admin' || isHR();
+      const canEdit = isMD() || isHR();
       const all = CACHE.offers || [];
       const branchOpts = BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('') + '<option value="All Branches (HQ)">All Branches (HQ)</option>';
       const statuses = ['Draft', 'Sent', 'Accepted', 'Declined'];
@@ -3293,7 +3294,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">Offer Letters &amp; PDF Generator</h3>
             <p class="text-xs text-neutral-300 mt-0.5">Create offers, download clean A4 Offer Letter PDFs instantly, and track acceptance status.</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v26-live</span>
         </div>
 
         ${canEdit ? `<form id="of-form" class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
@@ -3335,7 +3336,7 @@
               ${canEdit ? `<select data-of-id="${esc(o.id)}" class="of-st border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
                 ${statuses.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
-              ${profile.role === 'admin' ? `<button type="button" data-of-del="${esc(o.id)}" class="of-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
+              ${isMD() ? `<button type="button" data-of-del="${esc(o.id)}" class="of-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
             </div>
           </div>`).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No offer letters created yet.</div>`}
         </div>
@@ -3383,13 +3384,13 @@
     }
 
     // =========================================================================
-    // HR LEAVE & WFH MANAGEMENT (v25-live)
+    // HR LEAVE & WFH MANAGEMENT (v26-live)
     // =========================================================================
     function renderLeaves(el) {
-      const canApprove = profile.role === 'admin' || isHR() || isTL();
+      const canApprove = isMD() || isHR() || isTL();
       const myBranch = profile.branch || 'Palakkad Branch';
       const all = (CACHE.leaves || []).filter(l =>
-        profile.role === 'admin' || isHR() || isAcc() || (isTL() && (l.branch || 'Palakkad Branch') === myBranch) || l.profile_id === profile.id
+        isMD() || isHR() || isAcc() || (isTL() && (l.branch || 'Palakkad Branch') === myBranch) || l.profile_id === profile.id
       );
       const pendCnt = all.filter(l => l.status === 'Pending').length;
       const appCnt = all.filter(l => l.status === 'Approved').length;
@@ -3402,7 +3403,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${canApprove ? 'Leave Management &amp; Approvals' : 'Apply for Leave / WFH'}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${canApprove ? 'Review and approve/reject leave & WFH requests with remarks.' : 'Submit leave or WFH requests and track approval status.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v26-live</span>
         </div>
 
         <div class="grid grid-cols-3 gap-3">
@@ -3439,7 +3440,7 @@
                   </div>
                   <div class="text-[11px] text-[#545454] mt-0.5">${esc(l.applicant_role || '')} · ${esc(l.branch || '')} · <strong>${esc(l.start_date)}</strong> to <strong>${esc(l.end_date)}</strong> (${esc(l.days_count)} day${Number(l.days_count) === 1 ? '' : 's'})</div>
                 </div>
-                ${profile.role === 'admin' ? `<button type="button" data-lv-del="${esc(l.id)}" class="lv-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
+                ${isMD() ? `<button type="button" data-lv-del="${esc(l.id)}" class="lv-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1 rounded-lg text-[10px]">Delete</button>` : ''}
               </div>
               <div class="bg-[#F6F6F6] rounded-xl px-3 py-2 text-[11px]">${esc(l.reason)}</div>
               ${l.reviewer_note ? `<div class="text-[11px] text-[#545454]"><strong>${esc(l.reviewer_name || 'Reviewer')}:</strong> ${esc(l.reviewer_note)}</div>` : ''}
@@ -3489,7 +3490,7 @@
     }
 
     // =========================================================================
-    // CLIENT FINAL BILLS / INVOICES & PDF GENERATOR (v25-live)
+    // CLIENT FINAL BILLS / INVOICES & PDF GENERATOR (v26-live)
     // =========================================================================
     function fmtBillMoney(val, cur) {
       const n = Number(val || 0);
@@ -3657,7 +3658,7 @@
     }
 
     function renderBills(el) {
-      const canEdit = profile.role === 'admin' || isAcc() || isHR();
+      const canEdit = isMD() || isAcc() || isHR();
       const isClient = profile.role === 'client';
       const myBranch = profile.branch || 'Palakkad Branch';
       const all = (CACHE.bills || []).filter(b =>
@@ -3679,7 +3680,7 @@
             <h3 class="text-xl font-extrabold mt-0.5">${isClient ? 'My Bills &amp; PDF Downloads' : 'Final Bill Generator (A4 PDF)'}</h3>
             <p class="text-xs text-neutral-300 mt-0.5">${isClient ? 'View and download official invoices issued by Inspire Solution.' : 'Generate itemized final bills with discount, GST, advance paid &amp; instant client PDF download.'}</p>
           </div>
-          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v25-live</span>
+          <span class="text-[10px] font-mono font-bold bg-[#D4AF37] text-black px-2.5 py-1 rounded-full">v26-live</span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3783,7 +3784,7 @@
                 ${canEdit ? `<select data-bl-st="${esc(b.id)}" class="bl-st border rounded-lg px-2 py-1.5 bg-white font-semibold text-[11px]">
                   ${['Draft','Unpaid','Partially Paid','Paid'].map(s => `<option value="${s}" ${b.status === s ? 'selected' : ''}>${s}</option>`).join('')}
                 </select>
-                ${profile.role === 'admin' ? `<button type="button" data-bl-del="${esc(b.id)}" class="bl-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
+                ${isMD() ? `<button type="button" data-bl-del="${esc(b.id)}" class="bl-del bg-[#FFF0EE] text-[#E11900] border border-[#F5B5AC] font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Delete</button>` : ''}` : ''}
               </div>
             </div>`;
           }).join('') : `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-8 text-center text-[#545454]">No client bills generated yet.</div>`}
