@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspire Solution — BDA 7-Day Training Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .navy-bg { background-color: #14366B; }
+    .navy-text { color: #14366B; }
+    .teal-bg { background-color: #0F766E; }
+    .teal-text { color: #0F766E; }
+    .tab-scroll::-webkit-scrollbar { height: 4px; }
+    .tab-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    .toast-enter { animation: fadeIn 0.18s ease-out; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 text-white px-4 py-3 text-sm font-medium shadow-xl toast-enter"></div>
+
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="min-h-screen flex flex-col justify-center items-center px-4 py-10 bg-gradient-to-br from-slate-100 via-white to-blue-50">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden fade-in">
+      <div class="navy-bg px-6 py-7 text-white text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-white/15 mb-3">
+          <i data-lucide="graduation-cap" class="w-7 h-7 text-white"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Inspire Solution</h1>
+        <p class="text-blue-100 text-sm mt-1">7-Day BDA Training &amp; Test Portal (Palakkad Branch)</p>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label for="login-id" class="block text-sm font-semibold text-slate-700 mb-1">Employee Login ID</label>
+          <input id="login-id" type="text" placeholder="e.g. INS-001 or MD-ADMIN" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#14366B] focus:border-transparent uppercase">
+        </div>
+        <div>
+          <label for="login-pass" class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+          <input id="login-pass" type="password" placeholder="Enter your password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#14366B] focus:border-transparent">
+        </div>
+        <p id="login-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+        <button id="login-btn" class="w-full navy-bg hover:bg-[#0f2952] text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-sm shadow-sm">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Sign In to Portal
+        </button>
+
+        <p class="text-xs text-slate-500 text-center pt-2">Sign in using the Training ID assigned by your MD.</p>
+        </div>
+      </div>
+    </div>
+    <p class="text-xs text-slate-500 mt-5 text-center max-w-sm">Note: Scores, logs, and uploads are saved locally in this browser session. For live multi-device syncing across staff phones, connect this portal to your company backend.</p>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 navy-bg text-white shadow-md">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+            <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-sm sm:text-base leading-tight truncate">Inspire Solution — BDA Portal</div>
+            <div id="user-subtitle" class="text-xs text-blue-100 truncate"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="overall-badge" class="hidden sm:inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">0% Done</span>
+          <button id="logout-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Logout</span>
+          </button>
+        </div>
+      </div>
+      <!-- TRAINEE DAY NAV -->
+      <nav id="day-nav" class="bg-[#0f2952] border-t border-white/10 hidden">
+        <div class="max-w-6xl mx-auto px-3 flex gap-1 overflow-x-auto tab-scroll py-2" id="day-tabs"></div>
+      </nav>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+      <div id="main-content" class="fade-in"></div>
+    </main>
+  </div>
+
+  <!-- MODAL (Admin candidate detail / confirm) -->
+  <div id="modal-overlay" class="fixed inset-0 z-40 hidden bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA & ACCOUNTS
+    // =========================================================================
+    const ACCOUNTS = {
+      'EMP01': { id: 'EMP01', pass: '', name: 'BDA Trainee 1', role: 'trainee', email: '', phone: '' },
+      'EMP02': { id: 'EMP02', pass: '', name: 'BDA Trainee 2', role: 'trainee', email: '', phone: '' },
+      'EMP03': { id: 'EMP03', pass: '', name: 'BDA Trainee 3', role: 'trainee', email: '', phone: '' },
+      'EMP04': { id: 'EMP04', pass: '', name: 'BDA Trainee 4', role: 'trainee', email: '', phone: '' },
+      'MD':    { id: 'MD',    pass: '', name: 'Managing Director', role: 'admin', email: '', phone: '' }
+    };
+
+    const PHD_STEPS = [
+      { n: 1, title: 'Admission (Pre-PhD)', desc: 'Choosing a university, finding a guide, and clearing entrance exam.', service: 'Admission Support' },
+      { n: 2, title: 'Topic & Gap', desc: 'Picking a fresh research topic that solves a real problem.', service: 'Topic Finalization' },
+      { n: 3, title: 'Proposal / Synopsis', desc: 'A short plan explaining what the scholar wants to prove.', service: 'Proposal Writing' },
+      { n: 4, title: 'Implementation', desc: 'Running code/experiments (MATLAB, Python, SPSS, NS3, etc.) to get results.', service: 'R&D Implementation' },
+      { n: 5, title: 'Paper & Publication', desc: 'Writing the paper, checking plagiarism (<10%), and submitting to Scopus/SCI.', service: 'Paper & Journal' },
+      { n: 6, title: 'Thesis & Post-PhD', desc: 'Full 100–120 page thesis book, viva, then Guideship or Post-Doc.', service: 'Thesis & Post-PhD' }
+    ];
+
+    const VOCAB_CARDS = [
+      { word: 'Scopus', say: 'SKOH-pus', meaning: 'A trusted global database of good research journals.' },
+      { word: 'SCI / SCIE', say: 'S-C-I / S-C-I-E', meaning: 'Top-level Science Citation Index journals — hardest & most respected.' },
+      { word: 'Plagiarism', say: 'PLAY-juh-riz-um', meaning: 'Copying text. Universities require under 10% matching.' },
+      { word: 'Synopsis', say: 'sin-OP-sis', meaning: 'Short summary plan submitted before the full PhD work.' },
+      { word: 'Literature Review', say: 'LIT-er-uh-chur ri-VIEW', meaning: 'Reading old research papers to find what is still missing.' },
+      { word: 'Peer Review', say: 'PEER ri-VIEW', meaning: 'Other expert scientists checking a paper before approving it.' },
+      { word: 'Impact Factor', say: 'IM-pact FAK-ter', meaning: 'A score showing how often a journal’s papers are quoted.' },
+      { word: 'Thesis', say: 'THEE-sis', meaning: 'The final big PhD book (usually 7–8 chapters, 100–120 pages).' },
+      { word: 'Implementation', say: 'im-pluh-men-TAY-shun', meaning: 'The coding, testing, or lab work done by our R&D team.' },
+      { word: 'APC', say: 'A-P-C', meaning: 'Article Processing Charge — fee paid directly to the journal if open access.' }
+    ];
+
+    const RATE_CARD = [
+      { service: 'General / University Proposal', inr: '₹15,000 – ₹25,000', usd: '$250 – $400', time: '14 days', escalate: false },
+      { service: 'Admission Processing (Full)', inr: '₹75,000', usd: '$1,550', time: 'As per university', escalate: true },
+      { service: 'Scopus Paper (Full Package)', inr: '₹90,000 – ₹95,000', usd: '$1,350', time: 'Writing: 14–21 days', escalate: false },
+      { service: 'Scopus Pub Only — Normal Track', inr: '₹20,000', usd: '$350', time: '3–6 months', escalate: false },
+      { service: 'Scopus Pub Only — Fast Track', inr: '₹35,000', usd: '$550', time: '45–60 days', escalate: true },
+      { service: 'SCI / SCIE Paper (Full Package)', inr: '₹1,10,000 – ₹1,30,000', usd: '$1,600', time: 'Pub: 6–14+ mo', escalate: false },
+      { service: 'SCI Pub Only — Normal Track', inr: '₹25,000', usd: '$450', time: '4–14 months', escalate: false },
+      { service: 'SCI Pub Only — Fast Track', inr: '₹50,000', usd: '$700', time: '6–10 months (Escalate)', escalate: true },
+      { service: 'IEEE Transactions / Flagship', inr: '₹2,00,000 – ₹3,50,000', usd: 'Custom', time: '12–15 months', escalate: true },
+      { service: 'Thesis Writing (100–120 pages)', inr: '₹70k–₹1.5L (₹1k/pg)', usd: '$900 – $1,800', time: '~1 month', escalate: false },
+      { service: 'Implementation Only (Python/Other)', inr: '₹40,000 – ₹75,000', usd: '$550+', time: '14–21 days', escalate: false },
+      { service: 'Plagiarism Check & Report', inr: '₹10,000 – ₹15,000', usd: 'Custom', time: '2–5 days', escalate: false }
+    ];
+
+    const DAY2_QUIZ = [
+      { q: 'What is the main job of a Business Development Associate (BDA)?', opts: ['Write the entire PhD paper yourself', 'Understand the process, build trust, explain rates & convert leads', 'Reject university rules', 'Act as the journal editor'], ans: 1, exp: 'The R&D team does the writing and technical work. Your job is calling, building trust, quoting right, and tracking follow-ups.' },
+      { q: 'If a client asks a very deep scientific question you do not know, what should you say?', opts: ['Guess the answer quickly', 'Hang up the call', 'Politely say our R&D specialist will explain that exact point on a scheduled call', 'Say the question is not important'], ans: 2, exp: 'Never bluff with PhD scholars. Honest escalation builds massive trust.' },
+      { q: 'What is the approximate fee for a General / University Proposal?', opts: ['₹2,000', '₹15,000 – ₹25,000 ($250–$400)', '₹1,50,000', '₹3,50,000'], ans: 1, exp: 'Proposals range from ₹15,000 to ₹25,000 ($250–$400), delivered in about 14 days.' },
+      { q: 'Which service MUST be escalated to the MD / Senior Manager before quoting?', opts: ['General Proposal', 'Plagiarism Report', 'IEEE Transactions (₹2L–₹3.5L)', 'Basic Intro Call'], ans: 2, exp: 'Always escalate IEEE Transactions, ultra-fast-track demands, and “no-visit” university admissions.' },
+      { q: 'A scholar says they already completed their paper and only want plagiarism checking. What is our answer?', opts: ['No, we only sell full packages', 'Yes, we offer standalone Plagiarism Check & Report (₹10k–₹15k)', 'Tell them to ask someone else', 'Charge ₹3,00,000'], ans: 1, exp: 'Modular services help win budget-conscious or skeptical leads.' },
+      { q: 'What similarity level do Indian universities require under UGC 2018 rules to accept a thesis without penalty?', opts: ['Under 50%', 'Under 30%', '10% or less (Level 0)', '80%'], ans: 2, exp: 'Level 0 is ≤10% similarity. Above 10% triggers mandatory revisions or penalties.' },
+      { q: 'How many pages is a typical PhD Thesis Writing package?', opts: ['10–15 pages', '100–120 pages (7–8 chapters)', '500 pages', '3 pages'], ans: 1, exp: 'Standard thesis packages cover 7–8 chapters, around 100–120 pages.' },
+      { q: 'Is the old UGC-CARE list still active for new 2026 journal submissions?', opts: ['Yes, updated every week', 'No — discontinued in Feb 2025; replaced by 35 Suggestive Parameters', 'It only applies to schools', 'It became free'], ans: 1, exp: 'Always ask the scholar for their specific university’s written rule instead of claiming “UGC-CARE 2026”.' },
+      { q: 'What is the quoted fee range for Scopus Full Paper Package?', opts: ['₹90,000 – ₹95,000 / $1,350', '₹5,000', '₹12,000', '₹4,00,000'], ans: 0, exp: 'Scopus full package covers proposal, implementation, writing, plagiarism check, and submission support.' },
+      { q: 'A scholar has ALREADY finished their PhD. Which category do you pitch?', opts: ['Pre-PhD Admission', 'On-PhD Proposal', 'Post-PhD (Guideship, Post-Doc Fellowship, D.Sc./D.Litt., Abroad Placement)', '10th Std Verification'], ans: 2, exp: 'Completed PhDs are high-value Post-PhD prospects and can also join our Expert Guides Panel.' }
+    ];
+
+    const SHEET_LEADS = [
+      { id: 'L1', name: 'Dr. Kavitha R', info: 'No admission yet; wants PhD in Management in Kerala.', expectedStage: 'Pre-PhD', expectedEsc: 'No' },
+      { id: 'L2', name: 'Mr. Suresh Babu', info: 'Year 3 ECE; needs IEEE Transactions paper in 12 months.', expectedStage: 'On-PhD', expectedEsc: 'Yes' },
+      { id: 'L3', name: 'Ms. Ananya S', info: 'Draft ready; only needs Turnitin check & reduction.', expectedStage: 'On-PhD', expectedEsc: 'No' },
+      { id: 'L4', name: 'Dr. Ramesh P', info: 'Completed PhD in 2024; looking for Post-Doc abroad.', expectedStage: 'Post-PhD', expectedEsc: 'No' },
+      { id: 'L5', name: 'Ms. Deepa M', info: 'Wants “guaranteed no-visit PhD without entrance test”.', expectedStage: 'Pre-PhD', expectedEsc: 'Yes' }
+    ];
+
+    const DAY4_PAY_QUIZ = [
+      { q: 'Should you shout one big lump-sum price in the first 30 seconds of a cold call?', opts: ['Yes, always', 'No — understand their need first, then explain milestone payments'], ans: 1 },
+      { q: 'Who receives a journal’s Open-Access APC (Article Processing Charge)?', opts: ['Paid directly to the journal publisher (separate from our service fee)', 'Hidden inside typing fees'], ans: 0 },
+      { q: 'What is the safest way to explain payment milestones to a new client?', opts: ['100% cash before talking to anyone', 'Clear stages tied to real progress (e.g. 30% start → 40% draft/R&D → 30% submission)'], ans: 1 },
+      { q: 'If a client asks for a special ₹40k discount on a ₹1.3L SCI package, what do you do?', opts: ['Say yes immediately on your own', 'Offer a smaller modular starting service or escalate to your Manager'], ans: 1 }
+    ];
+
+    const DAY7_SCENARIOS = [
+      { q: 'Client says: “I heard some companies sell fake cloned journals. How can I trust you?”', opts: ['Get angry and say “Don’t call us then”', 'Calmly offer to check the journal live on the official ISSN Portal, Scopus Source List, or Clarivate MJL before any submission', 'Promise 100% magic acceptance'], ans: 1, exp: 'Proof beats promises every single time.' },
+      { q: 'Client says: “Can you guarantee my Q1 SCIE paper will be published in 30 days?”', opts: ['Say “Yes, guaranteed in 15 days!”', 'Honestly explain real peer review takes months, and promise strong R&D quality + live tracking instead of fake guarantees', 'Hang up'], ans: 1, exp: 'Real Q1 peer review takes 3–14+ months. Fake promises destroy trust and reputation.' },
+      { q: 'Client says: “Your full package is too expensive. I only have ₹15,000–₹20,000 right now.”', opts: ['Say goodbye forever', 'Suggest starting small with a modular service like Plagiarism Report (₹10k–₹15k) or Proposal (₹15k–₹25k) to prove our quality first', 'Call them poor'], ans: 1, exp: 'Small entry services convert skeptical clients into long-term PhD clients.' },
+      { q: 'Client got a 28% Turnitin similarity report and is panicking.', opts: ['Tell them to delete half their thesis', 'Reassure them calmly that it is Level 1 (revisable) and explain how our R&D team will rewrite and restructure it to bring similarity under 10%', 'Say 28% is fine'], ans: 1, exp: 'Calm reassurance + clear next steps builds loyalty.' },
+      { q: 'Client asks: “What MATLAB optimization equation will you use for my microgrid?”', opts: ['Make up a random math word', 'Respect the question and book a quick 10-minute call with our R&D Technical Specialist', 'Say “We don’t do math”'], ans: 1, exp: 'BDA = sales, trust, coordination. R&D = deep scientific answers.' },
+      { q: 'Client’s paper gets a “Major Revision” decision from a Q1 journal and they think it failed.', opts: ['Tell them to give up', 'Explain positively that Major Revision is NOT rejection (~50% acceptance chance when answered carefully with R&D help) and plan the rebuttal', 'Charge double immediately'], ans: 1, exp: 'Knowing this turns a panic call into a grateful client.' },
+      { q: 'You finish a great call with a busy professor. What is the BEST next step?', opts: ['Wait 2 weeks to follow up', 'Log everything in Google Sheet/Portal immediately and send a crisp follow-up email/WhatsApp within 10 minutes', 'Forget their phone number'], ans: 1, exp: 'Fast follow-up within 10 minutes dramatically boosts conversion.' },
+      { q: 'Client keeps stammering or speaking fast in English? Or YOU feel nervous on a call?', opts: ['Talk even faster', 'Pause, breathe, smile, speak slowly using simple clear English words — calm confidence always sounds senior', 'Stay silent for 30 seconds'], ans: 1, exp: 'Slow, polite, clear English beats fast fancy words every time.' }
+    ];
+
+    const TYPING_PASSAGE = "Good morning Sir, thank you for your valuable time. I am calling from Inspire Solution. We assist PhD scholars from topic selection, proposal writing, and implementation all the way to plagiarism checking under ten percent, Scopus or SCI journal submission, and final thesis support. May I ask which research area you are currently working on?";
+
+    const STORAGE_KEY = 'inspire_bda_portal_v1';
+
+    function defaultUserData() {
+      return {
+        day1: { typingWpm: 0, typingAcc: 0, vocabViewed: [], done: false },
+        day2: { score: null, answers: {}, done: false },
+        day3: { score: null, rows: {}, done: false },
+        day4: { quote: null, payScore: null, done: false },
+        day5: { logs: [], done: false },
+        day6: { docs: [], mentorTickets: [], done: false },
+        day7: { score: null, finalSummary: '', submitted: false, done: false }
+      };
+    }
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.users) return parsed;
+        }
+      } catch (e) {}
+      return {
+        mockClientPhone: '+91 98470 00000 (Manager Mock Line)',
+        mockClientName: 'Dr. Arvind Menon (Asst. Prof, ECE)',
+        users: {
+          'INS-001': defaultUserData(),
+          'INS-002': defaultUserData(),
+          'INS-003': defaultUserData(),
+          'INS-004': defaultUserData()
+        }
+      };
+    }
+
+    function saveStore() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(STORE)); } catch (e) {}
+    }
+
+    let STORE = loadStore();
+    let currentUser = null;
+    let activeDay = 1;
+    let typingTimer = null;
+    let typingStart = null;
+    let typingTimeLeft = 60;
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-4 right-4 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-xl toast-enter ${isError ? 'bg-red-700 text-white' : 'bg-slate-900 text-white'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function speakWord(w) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(w);
+        u.rate = 0.85;
+        u.lang = 'en-IN';
+        window.speechSynthesis.speak(u);
+      } else {
+        showToast('Audio pronunciation is not supported in this browser.');
+      }
+    }
+
+    function getUserProgress(uid) {
+      const d = STORE.users[uid] || defaultUserData();
+      let done = 0;
+      for (let i = 1; i <= 7; i++) if (d['day' + i] && d['day' + i].done) done++;
+      return { done, pct: Math.round((done / 7) * 100), d };
+    }
+
+    function calcOverallScore(d) {
+      const parts = [];
+      if (d.day1.typingWpm > 0) parts.push(Math.min(100, Math.round((d.day1.typingWpm / 35) * 60 + d.day1.typingAcc * 0.4)));
+      if (d.day2.score !== null) parts.push(d.day2.score);
+      if (d.day3.score !== null) parts.push(d.day3.score);
+      if (d.day4.payScore !== null) parts.push(d.day4.payScore);
+      if (d.day5.logs.length > 0) parts.push(Math.min(100, 70 + d.day5.logs.length * 10));
+      if (d.day6.docs.length > 0 || d.day6.mentorTickets.length > 0) parts.push(100);
+      if (d.day7.score !== null) parts.push(d.day7.score);
+      if (!parts.length) return 0;
+      return Math.round(parts.reduce((a, b) => a + b, 0) / parts.length);
+    }
+
+    function getStatusBadge(pct, avg) {
+      if (pct === 100 && avg >= 85) return { text: 'Fast-Track Eligible', cls: 'bg-emerald-100 text-emerald-800' };
+      if (pct === 100 && avg >= 60) return { text: 'Ready for Mock Test', cls: 'bg-blue-100 text-blue-800' };
+      if (pct > 0) return { text: 'In Training', cls: 'bg-amber-100 text-amber-800' };
+      return { text: 'Not Started', cls: 'bg-slate-100 text-slate-600' };
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // =========================================================================
+    // LOGIN / LOGOUT
+    // =========================================================================
+    document.getElementById('toggle-creds-disabled').addEventListener('click', () => {
+      document.getElementById('creds-box').classList.toggle('hidden');
+    });
+
+    function doLogin() {
+      const id = document.getElementById('login-id').value.trim().toUpperCase();
+      const pass = document.getElementById('login-pass').value;
+      const err = document.getElementById('login-error');
+      const acc = ACCOUNTS[id];
+      if (!acc) {
+        err.textContent = 'Invalid Employee ID or Password. Please check and try again.';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+      currentUser = acc;
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('user-subtitle').textContent = `${acc.name} · ${acc.id}`;
+      if (acc.role === 'admin') {
+        document.getElementById('day-nav').classList.add('hidden');
+        document.getElementById('overall-badge').classList.add('hidden');
+        renderAdmin();
+      } else {
+        document.getElementById('day-nav').classList.remove('hidden');
+        document.getElementById('overall-badge').classList.remove('hidden');
+        activeDay = 1;
+        renderDayTabs();
+        renderTraineeDay(1);
+      }
+      lucide.createIcons();
+    }
+
+    document.getElementById('login-btn').addEventListener('click', doLogin);
+    document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      if (typingTimer) clearInterval(typingTimer);
+      currentUser = null;
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-pass').value = '';
+    });
+
+    // =========================================================================
+    // DAY TABS
+    // =========================================================================
+    const DAY_LABELS = [
+      { n: 1, title: 'Day 1: Basics & Typing' },
+      { n: 2, title: 'Day 2: Rates & Quiz' },
+      { n: 3, title: 'Day 3: Sheet Test' },
+      { n: 4, title: 'Day 4: Quote & Pay' },
+      { n: 5, title: 'Day 5: Mock Call' },
+      { n: 6, title: 'Day 6: Docs & Mentor' },
+      { n: 7, title: 'Day 7: Q&A & Final' }
+    ];
+
+    function renderDayTabs() {
+      const { pct, d } = getUserProgress(currentUser.id);
+      document.getElementById('overall-badge').textContent = `${pct}% Done`;
+      const container = document.getElementById('day-tabs');
+      container.innerHTML = DAY_LABELS.map(item => {
+        const isDone = d['day' + item.n]?.done;
+        const isActive = activeDay === item.n;
+        return `<button data-day="${item.n}" class="day-tab shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          isActive ? 'bg-white text-[#14366B] shadow-sm' : 'text-blue-100 hover:bg-white/10'
+        }">
+          ${isDone ? '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500"></i>' : `<span class="w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center ${isActive ? 'bg-[#14366B]/10' : 'bg-white/15'}">${item.n}</span>`}
+          ${item.title}
+        </button>`;
+      }).join('');
+      container.querySelectorAll('.day-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
+          activeDay = Number(btn.dataset.day);
+          renderDayTabs();
+          renderTraineeDay(activeDay);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function updateNavAndToast(msg) {
+      saveStore();
+      renderDayTabs();
+      showToast(msg);
+    }
+
+    // =========================================================================
+    // TRAINEE DAY RENDERER
+    // =========================================================================
+    function renderTraineeDay(day) {
+      const el = document.getElementById('main-content');
+      const d = STORE.users[currentUser.id];
+      el.classList.remove('fade-in');
+      void el.offsetWidth;
+      el.classList.add('fade-in');
+
+      if (day === 1) renderDay1(el, d);
+      if (day === 2) renderDay2(el, d);
+      if (day === 3) renderDay3(el, d);
+      if (day === 4) renderDay4(el, d);
+      if (day === 5) renderDay5(el, d);
+      if (day === 6) renderDay6(el, d);
+      if (day === 7) renderDay7(el, d);
+      lucide.createIcons();
+    }
+
+    // --- DAY 1: SIMPLE PHD JOURNEY + VOCAB + TYPING TEST ---
+    function renderDay1(el, d) {
+      el.innerHTML = `
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-6 flex gap-3 items-start">
+          <i data-lucide="info" class="w-5 h-5 text-[#14366B] shrink-0 mt-0.5"></i>
+          <div class="text-sm text-slate-800">
+            <strong>Remember your superpower:</strong> You do <u>not</u> write PhD papers. Our R&amp;D team handles all writing and hard science. Your job is to speak clearly, politely, and help the scholar trust Inspire Solution!
+          </div>
+        </div>
+
+        <h2 class="text-xl font-bold text-slate-900 mb-3">1. The Simple 6-Step PhD Journey</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-7">
+          ${PHD_STEPS.map(s => `
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="w-7 h-7 rounded-full navy-bg text-white text-xs font-bold inline-flex items-center justify-center">${s.n}</span>
+                <span class="text-[11px] font-semibold teal-text bg-teal-50 px-2 py-0.5 rounded-full">${s.service}</span>
+              </div>
+              <div class="font-bold text-sm text-slate-900">${s.title}</div>
+              <p class="text-xs text-slate-600 mt-1">${s.desc}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <h2 class="text-xl font-bold text-slate-900 mb-1">2. PhD Power Words (Tap to Listen &amp; Practice)</h2>
+        <p class="text-sm text-slate-600 mb-3">Use these words slowly and clearly on calls — no stammering, no fear!</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-7">
+          ${VOCAB_CARDS.map((v, i) => `
+            <button data-vocab="${i}" class="vocab-btn text-left bg-white hover:bg-blue-50 border border-slate-200 hover:border-[#14366B] rounded-xl p-3.5 transition shadow-sm">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-bold text-sm navy-text">${v.word}</span>
+                <i data-lucide="volume-2" class="w-4 h-4 text-teal-700 shrink-0"></i>
+              </div>
+              <div class="text-[11px] font-semibold text-teal-700 mt-0.5">Say: ${v.say}</div>
+              <p class="text-xs text-slate-600 mt-1.5">${v.meaning}</p>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">3. Live 60-Second Typing Test</h2>
+              <p class="text-xs text-slate-500">Type the call script below as fast and accurately as you can. Target: 35+ WPM, 90%+ accuracy.</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="typing-clock" class="font-mono font-bold text-lg navy-text bg-blue-50 px-3 py-1 rounded-lg">60s</span>
+              <button id="typing-reset" class="text-xs font-semibold border border-slate-300 hover:bg-slate-100 rounded-lg px-3 py-1.5">Reset</button>
+            </div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm leading-relaxed text-slate-800 select-none mb-3">${TYPING_PASSAGE}</div>
+          <textarea id="typing-input" rows="4" placeholder="Start typing here to automatically start the 60-second timer..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14366B]"></textarea>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-4 text-sm">
+              <span>WPM: <strong id="typing-wpm" class="navy-text">${d.day1.typingWpm}</strong></span>
+              <span>Accuracy: <strong id="typing-acc" class="teal-text">${d.day1.typingAcc}%</strong></span>
+              ${d.day1.done ? '<span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">Day 1 Saved ✓</span>' : ''}
+            </div>
+            <button id="typing-submit" class="teal-bg hover:bg-[#0b5953] text-white text-sm font-semibold px-4 py-2 rounded-xl transition">Save Typing Score &amp; Complete Day 1</button>
+          </div>
+        </div>
+      `;
+
+      el.querySelectorAll('.vocab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = VOCAB_CARDS[Number(btn.dataset.vocab)];
+          speakWord(v.word);
+          if (!d.day1.vocabViewed.includes(v.word)) {
+            d.day1.vocabViewed.push(v.word);
+            saveStore();
+          }
+          showToast(`Speaking: "${v.word}" (${v.say})`);
+        });
+      });
+
+      const input = document.getElementById('typing-input');
+      const clock = document.getElementById('typing-clock');
+      const wpmEl = document.getElementById('typing-wpm');
+      const accEl = document.getElementById('typing-acc');
+
+      function computeTyping() {
+        const val = input.value;
+        const elapsedMin = typingStart ? Math.max((Date.now() - typingStart) / 60000, 1 / 60) : 1;
+        const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+        const wpm = Math.round(words / elapsedMin);
+        let correct = 0;
+        for (let i = 0; i < val.length; i++) if (val[i] === TYPING_PASSAGE[i]) correct++;
+        const acc = val.length ? Math.round((correct / val.length) * 100) : 0;
+        wpmEl.textContent = wpm;
+        accEl.textContent = `${acc}%`;
+        return { wpm, acc };
+      }
+
+      input.addEventListener('input', () => {
+        if (!typingStart && input.value.length > 0) {
+          typingStart = Date.now();
+          typingTimeLeft = 60;
+          if (typingTimer) clearInterval(typingTimer);
+          typingTimer = setInterval(() => {
+            typingTimeLeft--;
+            clock.textContent = `${Math.max(0, typingTimeLeft)}s`;
+            computeTyping();
+            if (typingTimeLeft <= 0) {
+              clearInterval(typingTimer);
+              typingTimer = null;
+              input.disabled = true;
+              showToast('Time is up! Click "Save Typing Score" below.');
+            }
+          }, 1000);
+        }
+        computeTyping();
+      });
+
+      document.getElementById('typing-reset').addEventListener('click', () => {
+        if (typingTimer) clearInterval(typingTimer);
+        typingTimer = null;
+        typingStart = null;
+        typingTimeLeft = 60;
+        input.disabled = false;
+        input.value = '';
+        clock.textContent = '60s';
+        wpmEl.textContent = '0';
+        accEl.textContent = '0%';
+      });
+
+      document.getElementById('typing-submit').addEventListener('click', () => {
+        const { wpm, acc } = computeTyping();
+        if (wpm === 0) { showToast('Please type at least a few words first!', true); return; }
+        if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
+        d.day1.typingWpm = Math.max(d.day1.typingWpm, wpm);
+        d.day1.typingAcc = Math.max(d.day1.typingAcc, acc);
+        d.day1.done = true;
+        updateNavAndToast(`Day 1 Complete! Best: ${d.day1.typingWpm} WPM (${d.day1.typingAcc}% accuracy)`);
+        renderDay1(el, d);
+        lucide.createIcons();
+      });
+    }
+
+    // --- DAY 2: SERVICES, RATES & KEYWORDS QUIZ ---
+    function renderDay2(el, d) {
+      el.innerHTML = `
+        <h2 class="text-xl font-bold text-slate-900 mb-2">1. Official Services &amp; Rates Sheet</h2>
+        <p class="text-sm text-slate-600 mb-3">Memorize these rates before taking the quiz. Items marked <span class="text-red-700 font-semibold">Escalate</span> must go to your Manager/MD.</p>
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm mb-7">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Service</th>
+                <th class="px-4 py-3">INR Rate</th>
+                <th class="px-4 py-3">USD Rate</th>
+                <th class="px-4 py-3">Timeline</th>
+                <th class="px-4 py-3">Rule</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              ${RATE_CARD.map(r => `
+                <tr>
+                  <td class="px-4 py-2.5 font-medium text-slate-900">${r.service}</td>
+                  <td class="px-4 py-2.5 font-mono text-xs">${r.inr}</td>
+                  <td class="px-4 py-2.5 font-mono text-xs">${r.usd}</td>
+                  <td class="px-4 py-2.5 text-xs text-slate-600">${r.time}</td>
+                  <td class="px-4 py-2.5">${r.escalate ? '<span class="text-[11px] font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">Escalate</span>' : '<span class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">Can Quote</span>'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-lg font-bold text-slate-900">2. Services &amp; Rates Quiz (10 Questions)</h2>
+            ${d.day2.score !== null ? `<span class="text-sm font-bold bg-blue-100 text-[#14366B] px-3 py-1 rounded-full">Saved Score: ${d.day2.score}%</span>` : ''}
+          </div>
+          <div class="space-y-5" id="d2-quiz">
+            ${DAY2_QUIZ.map((item, idx) => `
+              <div class="border-b border-slate-100 pb-4">
+                <p class="font-semibold text-sm text-slate-900 mb-2">${idx + 1}. ${item.q}</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${item.opts.map((opt, oi) => `
+                    <label class="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50">
+                      <input type="radio" name="d2q${idx}" value="${oi}" ${d.day2.answers[idx] === oi ? 'checked' : ''} class="mt-0.5 accent-[#14366B]">
+                      <span>${opt}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <div id="d2-fb-${idx}" class="hidden text-xs mt-2 px-3 py-1.5 rounded-lg"></div>
+              </div>
+            `).join('')}
+          </div>
+          <button id="d2-submit" class="mt-4 teal-bg hover:bg-[#0b5953] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">Grade Quiz &amp; Save Day 2</button>
+        </div>
+      `;
+
+      document.getElementById('d2-submit').addEventListener('click', () => {
+        let correct = 0;
+        const answers = {};
+        for (let i = 0; i < DAY2_QUIZ.length; i++) {
+          const sel = el.querySelector(`input[name="d2q${i}"]:checked`);
+          const fb = document.getElementById(`d2-fb-${i}`);
+          if (sel) {
+            const v = Number(sel.value);
+            answers[i] = v;
+            if (v === DAY2_QUIZ[i].ans) {
+              correct++;
+              fb.className = 'text-xs mt-2 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800';
+              fb.textContent = `✓ Correct! ${DAY2_QUIZ[i].exp}`;
+            } else {
+              fb.className = 'text-xs mt-2 px-3 py-1.5 rounded-lg bg-red-50 text-red-800';
+              fb.textContent = `✗ Incorrect. Correct: "${DAY2_QUIZ[i].opts[DAY2_QUIZ[i].ans]}". ${DAY2_QUIZ[i].exp}`;
+            }
+          } else {
+            fb.className = 'text-xs mt-2 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800';
+            fb.textContent = `Unanswered. Correct: "${DAY2_QUIZ[i].opts[DAY2_QUIZ[i].ans]}".`;
+          }
+          fb.classList.remove('hidden');
+        }
+        d.day2.score = Math.round((correct / DAY2_QUIZ.length) * 100);
+        d.day2.answers = answers;
+        d.day2.done = true;
+        updateNavAndToast(`Day 2 Quiz Saved: ${correct}/${DAY2_QUIZ.length} (${d.day2.score}%)`);
+      });
+    }
+
+    // --- DAY 3: GOOGLE SHEET / EXCEL MANAGEMENT TEST ---
+    function renderDay3(el, d) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">Google Sheet / Excel Lead Tracking Test</h2>
+              <p class="text-sm text-slate-600">Classify every lead accurately, decide whether to escalate to your Manager, and set a follow-up date.</p>
+            </div>
+            ${d.day3.score !== null ? `<span class="text-sm font-bold bg-blue-100 text-[#14366B] px-3 py-1 rounded-full">Score: ${d.day3.score}%</span>` : ''}
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-emerald-50 text-emerald-900 text-xs uppercase">
+                <tr>
+                  <th class="px-3 py-2.5">Lead Name</th>
+                  <th class="px-3 py-2.5">Client Message / Need</th>
+                  <th class="px-3 py-2.5">Stage</th>
+                  <th class="px-3 py-2.5">Escalate to MD/Mgr?</th>
+                  <th class="px-3 py-2.5">Next Follow-Up</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${SHEET_LEADS.map(l => {
+                  const saved = d.day3.rows[l.id] || {};
+                  return `
+                    <tr>
+                      <td class="px-3 py-3 font-semibold whitespace-nowrap">${l.name}</td>
+                      <td class="px-3 py-3 text-xs text-slate-700 min-w-[200px]">${l.info}</td>
+                      <td class="px-3 py-3">
+                        <select data-lead="${l.id}" data-field="stage" class="sheet-inp rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                          <option value="">Select...</option>
+                          <option value="Pre-PhD" ${saved.stage === 'Pre-PhD' ? 'selected' : ''}>Pre-PhD</option>
+                          <option value="On-PhD" ${saved.stage === 'On-PhD' ? 'selected' : ''}>On-PhD</option>
+                          <option value="Post-PhD" ${saved.stage === 'Post-PhD' ? 'selected' : ''}>Post-PhD</option>
+                        </select>
+                      </td>
+                      <td class="px-3 py-3">
+                        <select data-lead="${l.id}" data-field="esc" class="sheet-inp rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                          <option value="">Select...</option>
+                          <option value="No" ${saved.esc === 'No' ? 'selected' : ''}>No (Handle Yourself)</option>
+                          <option value="Yes" ${saved.esc === 'Yes' ? 'selected' : ''}>Yes (Escalate)</option>
+                        </select>
+                      </td>
+                      <td class="px-3 py-3">
+                        <input type="date" data-lead="${l.id}" data-field="date" value="${saved.date || ''}" class="sheet-inp rounded-lg border border-slate-300 px-2 py-1 text-xs">
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div id="d3-result" class="hidden mt-3 text-xs px-4 py-2.5 rounded-xl"></div>
+          <button id="d3-submit" class="mt-4 teal-bg hover:bg-[#0b5953] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">Check Sheet &amp; Save Day 3</button>
+        </div>
+      `;
+
+      document.getElementById('d3-submit').addEventListener('click', () => {
+        let pts = 0;
+        const max = SHEET_LEADS.length * 3;
+        const rows = {};
+        const notes = [];
+        SHEET_LEADS.forEach(l => {
+          const st = el.querySelector(`select[data-lead="${l.id}"][data-field="stage"]`).value;
+          const es = el.querySelector(`select[data-lead="${l.id}"][data-field="esc"]`).value;
+          const dt = el.querySelector(`input[data-lead="${l.id}"][data-field="date"]`).value;
+          rows[l.id] = { stage: st, esc: es, date: dt };
+          if (st === l.expectedStage) pts++; else notes.push(`${l.name}: Stage should be ${l.expectedStage}`);
+          if (es === l.expectedEsc) pts++; else notes.push(`${l.name}: Escalate should be ${l.expectedEsc}`);
+          if (dt) pts++; else notes.push(`${l.name}: Missing follow-up date`);
+        });
+        const score = Math.round((pts / max) * 100);
+        d.day3.score = score;
+        d.day3.rows = rows;
+        d.day3.done = true;
+        const res = document.getElementById('d3-result');
+        res.className = `mt-3 text-xs px-4 py-2.5 rounded-xl ${score >= 80 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}`;
+        res.textContent = notes.length ? `Score: ${score}%. Fix next time: ${notes.join(' · ')}` : `Perfect 100%! Every lead, escalation, and follow-up date is logged cleanly.`;
+        res.classList.remove('hidden');
+        updateNavAndToast(`Day 3 Sheet Test Saved: ${score}%`);
+      });
+    }
+
+    // --- DAY 4: QUOTATION BUILDER & PAYMENT COLLECTION ---
+    function renderDay4(el, d) {
+      const q = d.day4.quote || {};
+      el.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">1. Client Quotation Builder Test</h2>
+            <p class="text-xs text-slate-500 mb-4">Build a clean quotation for a scholar who needs a Scopus or SCI paper package.</p>
+            <div class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Client Name</label>
+                <input id="qt-name" type="text" value="${esc(q.clientName || 'Dr. Arvind Menon')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Service Package</label>
+                <select id="qt-service" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option value="95000|Scopus Paper (Full Package)|1350">Scopus Paper — Full Package (₹95,000 / $1,350)</option>
+                  <option value="110000|SCI Paper (Full Package)|1600">SCI / SCIE Paper — Full Package (₹1,10,000 / $1,600)</option>
+                  <option value="25000|University Proposal|400">University Proposal (₹25,000 / $400)</option>
+                  <option value="75000|Admission Processing|1550">Pre-PhD Admission Processing (₹75,000 / $1,550)</option>
+                  <option value="12000|Plagiarism Check & Report|180">Plagiarism Check &amp; Report (₹12,000 / $180)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+                  <select id="qt-curr" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="INR" ${q.currency === 'USD' ? '' : 'selected'}>INR (₹)</option>
+                    <option value="USD" ${q.currency === 'USD' ? 'selected' : ''}>USD ($)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Milestone Split</label>
+                  <select id="qt-split" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="30-40-30">30% / 40% / 30%</option>
+                    <option value="50-50">50% / 50%</option>
+                  </select>
+                </div>
+              </div>
+              <label class="flex items-start gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <input id="qt-apc" type="checkbox" ${q.apcNote ? 'checked' : ''} class="mt-0.5 accent-[#14366B]">
+                <span>Include note: <strong>“Journal Open-Access APC (if any) is paid directly to the publisher and is separate from Inspire Solution’s service fee.”</strong></span>
+              </label>
+              <div id="qt-preview" class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs space-y-1"></div>
+              <button id="qt-save" class="w-full navy-bg hover:bg-[#0f2952] text-white font-semibold py-2.5 rounded-xl text-sm transition">Save Quotation to Portal</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-bold text-slate-900">2. Payment Rules Check</h2>
+              ${d.day4.payScore !== null ? `<span class="text-xs font-bold bg-blue-100 text-[#14366B] px-2.5 py-1 rounded-full">Score: ${d.day4.payScore}%</span>` : ''}
+            </div>
+            <div class="space-y-4">
+              ${DAY4_PAY_QUIZ.map((item, idx) => `
+                <div class="border-b border-slate-100 pb-3">
+                  <p class="font-semibold text-xs text-slate-900 mb-1.5">${idx + 1}. ${item.q}</p>
+                  ${item.opts.map((opt, oi) => `
+                    <label class="flex items-start gap-2 text-xs mb-1 cursor-pointer">
+                      <input type="radio" name="d4q${idx}" value="${oi}" class="mt-0.5 accent-[#14366B]">
+                      <span>${opt}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              `).join('')}
+            </div>
+            <button id="d4-submit" class="mt-4 w-full teal-bg hover:bg-[#0b5953] text-white font-semibold py-2.5 rounded-xl text-sm transition">Grade Payment Test &amp; Complete Day 4</button>
+          </div>
+        </div>
+      `;
+
+      function refreshPreview() {
+        const [inrStr, sName, usdStr] = document.getElementById('qt-service').value.split('|');
+        const curr = document.getElementById('qt-curr').value;
+        const split = document.getElementById('qt-split').value;
+        const total = curr === 'INR' ? Number(inrStr) : Number(usdStr);
+        const sym = curr === 'INR' ? '₹' : '$';
+        const fmt = n => sym + n.toLocaleString('en-IN');
+        const breakdown = split === '30-40-30'
+          ? `Stage 1 (30% Start): ${fmt(Math.round(total * 0.3))} · Stage 2 (40% Draft/R&D): ${fmt(Math.round(total * 0.4))} · Stage 3 (30% Submission): ${fmt(total - Math.round(total * 0.3) - Math.round(total * 0.4))}`
+          : `Stage 1 (50% Start): ${fmt(Math.round(total * 0.5))} · Stage 2 (50% Completion): ${fmt(total - Math.round(total * 0.5))}`;
+        document.getElementById('qt-preview').innerHTML = `
+          <div class="font-bold navy-text">Preview — ${esc(document.getElementById('qt-name').value)}</div>
+          <div>Service: <strong>${sName}</strong></div>
+          <div>Total Service Fee: <strong>${fmt(total)}</strong></div>
+          <div class="text-slate-700">${breakdown}</div>
+        `;
+      }
+      ['qt-name', 'qt-service', 'qt-curr', 'qt-split'].forEach(id => document.getElementById(id).addEventListener('input', refreshPreview));
+      refreshPreview();
+
+      document.getElementById('qt-save').addEventListener('click', () => {
+        const [inrStr, sName, usdStr] = document.getElementById('qt-service').value.split('|');
+        const curr = document.getElementById('qt-curr').value;
+        const apc = document.getElementById('qt-apc').checked;
+        d.day4.quote = {
+          clientName: document.getElementById('qt-name').value.trim(),
+          serviceName: sName,
+          currency: curr,
+          amount: curr === 'INR' ? Number(inrStr) : Number(usdStr),
+          split: document.getElementById('qt-split').value,
+          apcNote: apc,
+          savedAt: new Date().toLocaleString()
+        };
+        saveStore();
+        showToast(apc ? 'Quotation saved with APC disclosure ✓' : 'Quotation saved! Tip: always check the APC disclosure box.');
+      });
+
+      document.getElementById('d4-submit').addEventListener('click', () => {
+        let correct = 0;
+        DAY4_PAY_QUIZ.forEach((item, i) => {
+          const sel = el.querySelector(`input[name="d4q${i}"]:checked`);
+          if (sel && Number(sel.value) === item.ans) correct++;
+        });
+        d.day4.payScore = Math.round((correct / DAY4_PAY_QUIZ.length) * 100);
+        if (!d.day4.quote) { showToast('Save at least one Quotation first!', true); return; }
+        d.day4.done = true;
+        updateNavAndToast(`Day 4 Complete! Payment Score: ${d.day4.payScore}%`);
+      });
+    }
+
+    // --- DAY 5: MOCK CLIENT CALL LOG (MANAGER PHONE) ---
+    function renderDay5(el, d) {
+      el.innerHTML = `
+        <div class="bg-gradient-to-r from-[#14366B] to-[#0F766E] text-white rounded-2xl p-5 mb-6 shadow-md">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-blue-100 font-semibold">Your Assigned Mock Client (Played Live by Manager)</div>
+              <div class="text-xl font-bold mt-0.5">${esc(STORE.mockClientName)}</div>
+              <div class="text-sm text-blue-100 mt-1 flex items-center gap-1.5">
+                <i data-lucide="phone-call" class="w-4 h-4"></i> Call Number: <strong class="text-white">${esc(STORE.mockClientPhone)}</strong>
+              </div>
+            </div>
+            <span class="bg-white/15 rounded-xl px-3.5 py-2 text-xs font-medium">Calls Logged: <strong>${d.day5.logs.length}</strong></span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="font-bold text-sm navy-text mb-2">Simple Cold-Call Script (No Stammering!)</h3>
+            <ol class="text-xs text-slate-700 space-y-2.5 list-decimal pl-4 leading-relaxed">
+              <li><strong>Warm Greeting:</strong> “Good morning Sir, thank you for your time. This is <em>${esc(currentUser.name)}</em> from Inspire Solution.”</li>
+              <li><strong>Simple Intro:</strong> “We assist PhD scholars from topic selection and R&amp;D implementation to Scopus/SCI journal submission and thesis writing.”</li>
+              <li><strong>Ask 3 Questions:</strong> What stage are you in? Which research topic/tool? When is your university deadline?</li>
+              <li><strong>If Stuck on Science:</strong> “That’s an excellent question, Sir. Let me note it and arrange a quick call with our R&amp;D specialist to answer accurately.”</li>
+              <li><strong>Close Next Step:</strong> “I’ll send the details on WhatsApp/Email within 10 minutes. May I follow up tomorrow at 4 PM?”</li>
+            </ol>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900 mb-3">Log Your Mock Client Call &amp; Query</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Call Outcome</label>
+                <select id="mc-outcome" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option>Interested — Wants Quote</option>
+                  <option>Follow-up Scheduled</option>
+                  <option>Asked Tough Scientific Doubt (Escalated)</option>
+                  <option>Budget Objection</option>
+                  <option>Converted / Ready to Pay</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Service Identified</label>
+                <select id="mc-service" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option>Scopus Full Paper Package</option>
+                  <option>SCI / SCIE Full Paper Package</option>
+                  <option>Pre-PhD Admission &amp; Proposal</option>
+                  <option>Implementation Only</option>
+                  <option>Plagiarism Check &amp; Reduction</option>
+                  <option>Thesis Writing</option>
+                  <option>Post-PhD (Guideship / PDF)</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">What did the client ask or object to?</label>
+              <textarea id="mc-query" rows="2" placeholder="Write the exact question the Manager/client asked on the call..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">What reply did you give? (Manager will review this)</label>
+              <textarea id="mc-reply" rows="2" placeholder="Write the exact reply you gave..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+            </div>
+            <button id="mc-save" class="teal-bg hover:bg-[#0b5953] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">Save Call Log &amp; Complete Day 5</button>
+
+            <div class="mt-5 pt-4 border-t border-slate-200">
+              <h3 class="font-bold text-sm text-slate-900 mb-2">Your Recorded Call Logs</h3>
+              <div id="mc-list" class="space-y-2">
+                ${d.day5.logs.length === 0 ? '<p class="text-xs text-slate-500">No calls logged yet. Call the mock client number above and record your first conversation!</p>' :
+                  d.day5.logs.map(log => `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                      <div class="flex justify-between font-semibold text-slate-800">
+                        <span>${esc(log.outcome)} · ${esc(log.service)}</span>
+                        <span class="text-slate-500">${esc(log.time)}</span>
+                      </div>
+                      <div class="mt-1 text-slate-700"><strong>Client asked:</strong> ${esc(log.query)}</div>
+                      <div class="mt-0.5 text-slate-700"><strong>Your reply:</strong> ${esc(log.reply)}</div>
+                      ${log.managerFeedback ? `<div class="mt-1.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg px-2.5 py-1"><strong>Manager Feedback:</strong> ${esc(log.managerFeedback)}</div>` : ''}
+                    </div>
+                  `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('mc-save').addEventListener('click', () => {
+        const q = document.getElementById('mc-query').value.trim();
+        const r = document.getElementById('mc-reply').value.trim();
+        if (!q || !r) { showToast('Please enter both the client query and your reply!', true); return; }
+        d.day5.logs.unshift({
+          outcome: document.getElementById('mc-outcome').value,
+          service: document.getElementById('mc-service').value,
+          query: q,
+          reply: r,
+          time: new Date().toLocaleString(),
+          managerFeedback: ''
+        });
+        d.day5.done = true;
+        updateNavAndToast('Mock client call logged for Manager review!');
+        renderDay5(el, d);
+        lucide.createIcons();
+      });
+    }
+
+    // --- DAY 6: DOCUMENT COLLECTION, UPLOAD & MENTOR REQUEST ---
+    function renderDay6(el, d) {
+      el.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">1. Client Document Collection &amp; Upload</h2>
+            <p class="text-xs text-slate-500 mb-4">Practice collecting and logging client files cleanly for the R&amp;D team.</p>
+            <div class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Document Type</label>
+                <select id="doc-type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option>Base Paper (PDF)</option>
+                  <option>University Ordinance / Rules</option>
+                  <option>Draft Synopsis / Proposal</option>
+                  <option>Turnitin / Similarity Report</option>
+                  <option>Payment Receipt Screenshot</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Choose File (Saved as record in portal)</label>
+                <input id="doc-file" type="file" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#14366B] hover:file:bg-blue-100">
+              </div>
+              <button id="doc-add" class="w-full navy-bg hover:bg-[#0f2952] text-white font-semibold py-2.5 rounded-xl text-sm transition">Upload &amp; Log Document</button>
+            </div>
+            <div class="mt-4 space-y-2">
+              ${d.day6.docs.length === 0 ? '<p class="text-xs text-slate-500">No documents uploaded yet.</p>' :
+                d.day6.docs.map(doc => `
+                  <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-semibold text-slate-800 truncate">${esc(doc.type)} — ${esc(doc.filename)}</div>
+                      <div class="text-slate-500">${esc(doc.time)} · ${esc(doc.size)}</div>
+                    </div>
+                    <span class="text-emerald-700 font-bold shrink-0 ml-2">Logged ✓</span>
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">2. Ask Mentorship / R&amp;D Team</h2>
+            <p class="text-xs text-slate-500 mb-4">When you don't know a hard scientific answer, submit a clean help ticket instead of guessing!</p>
+            <div class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Research Area / Subject</label>
+                <input id="mt-area" type="text" placeholder="e.g. ECE — Edge AI for Microgrids" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Your Question for Mentor / R&amp;D Team</label>
+                <textarea id="mt-q" rows="3" placeholder="Write clearly what the client asked and what help you need..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+              </div>
+              <button id="mt-send" class="w-full teal-bg hover:bg-[#0b5953] text-white font-semibold py-2.5 rounded-xl text-sm transition">Submit Mentorship Request &amp; Complete Day 6</button>
+            </div>
+            <div class="mt-4 space-y-2">
+              ${d.day6.mentorTickets.map(t => `
+                <div class="bg-teal-50 border border-teal-200 rounded-lg p-3 text-xs">
+                  <div class="font-bold text-teal-900">${esc(t.area)} <span class="font-normal text-teal-700">· ${esc(t.time)}</span></div>
+                  <p class="text-teal-900 mt-1">${esc(t.question)}</p>
+                  ${t.reply ? `<div class="mt-1.5 bg-white rounded p-2 border border-teal-200 text-slate-800"><strong>Mentor Reply:</strong> ${esc(t.reply)}</div>` : '<div class="mt-1 text-teal-700 italic">Waiting for Manager/R&D reply...</div>'}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('doc-add').addEventListener('click', () => {
+        const fi = document.getElementById('doc-file');
+        const file = fi.files[0];
+        if (!file) { showToast('Please pick a file from your phone or computer first!', true); return; }
+        d.day6.docs.unshift({
+          type: document.getElementById('doc-type').value,
+          filename: file.name,
+          size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          time: new Date().toLocaleString()
+        });
+        d.day6.done = true;
+        updateNavAndToast('Document logged successfully!');
+        renderDay6(el, d);
+        lucide.createIcons();
+      });
+
+      document.getElementById('mt-send').addEventListener('click', () => {
+        const area = document.getElementById('mt-area').value.trim();
+        const q = document.getElementById('mt-q').value.trim();
+        if (!area || !q) { showToast('Fill both research area and question!', true); return; }
+        d.day6.mentorTickets.unshift({ area, question: q, time: new Date().toLocaleString(), reply: '' });
+        d.day6.done = true;
+        updateNavAndToast('Mentorship request submitted to R&D / Manager!');
+        renderDay6(el, d);
+        lucide.createIcons();
+      });
+    }
+
+    // --- DAY 7: SCENARIO Q&A & FINAL SUMMARY ---
+    function renderDay7(el, d) {
+      el.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">1. Final Client Scenario Q&amp;A Test (8 Scenarios)</h2>
+              <p class="text-xs text-slate-500">Every real client situation you will face on the floor.</p>
+            </div>
+            ${d.day7.score !== null ? `<span class="text-sm font-bold bg-blue-100 text-[#14366B] px-3 py-1 rounded-full">Score: ${d.day7.score}%</span>` : ''}
+          </div>
+          <div class="space-y-4">
+            ${DAY7_SCENARIOS.map((item, idx) => `
+              <div class="border-b border-slate-100 pb-3.5">
+                <p class="font-semibold text-sm text-slate-900 mb-2">${idx + 1}. ${item.q}</p>
+                <div class="space-y-1.5">
+                  ${item.opts.map((opt, oi) => `
+                    <label class="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50">
+                      <input type="radio" name="d7q${idx}" value="${oi}" class="mt-0.5 accent-[#14366B]">
+                      <span>${opt}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <div id="d7-fb-${idx}" class="hidden text-xs mt-1.5 px-3 py-1.5 rounded-lg"></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">2. Final Day-7 Mock Client Follow-Up Summary</h2>
+          <p class="text-xs text-slate-500 mb-3">Summarize your entire 7-day journey with your mock client (calls, service pitched, quote sent, docs collected, and final status).</p>
+          <textarea id="d7-summary" rows="4" placeholder="Example: Called Dr. Arvind Menon on Day 5, identified need for 2 SCIE/Scopus papers, sent quotation of ₹95,000 (30/40/30), collected base paper PDF, asked R&D about microgrid algorithm, scheduled next follow-up..." class="w-full rounded-xl border border-slate-300 p-3 text-sm mb-3">${esc(d.day7.finalSummary)}</textarea>
+          <button id="d7-submit" class="teal-bg hover:bg-[#0b5953] text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition">Grade Final Exam &amp; Submit Complete 7-Day Portfolio</button>
+        </div>
+      `;
+
+      document.getElementById('d7-submit').addEventListener('click', () => {
+        let correct = 0;
+        DAY7_SCENARIOS.forEach((item, i) => {
+          const sel = el.querySelector(`input[name="d7q${i}"]:checked`);
+          const fb = document.getElementById(`d7-fb-${i}`);
+          if (sel && Number(sel.value) === item.ans) {
+            correct++;
+            fb.className = 'text-xs mt-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800';
+            fb.textContent = `✓ Great answer! ${item.exp}`;
+          } else {
+            fb.className = 'text-xs mt-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-800';
+            fb.textContent = `✗ Best reply: "${item.opts[item.ans]}". ${item.exp}`;
+          }
+          fb.classList.remove('hidden');
+        });
+        d.day7.score = Math.round((correct / DAY7_SCENARIOS.length) * 100);
+        d.day7.finalSummary = document.getElementById('d7-summary').value.trim();
+        d.day7.submitted = true;
+        d.day7.done = true;
+        updateNavAndToast(`Congratulations! Final Portfolio Submitted — Score: ${d.day7.score}%`);
+      });
+    }
+
+    // =========================================================================
+    // ADMIN / MD DASHBOARD
+    // =========================================================================
+    function renderAdmin() {
+      const el = document.getElementById('main-content');
+      const traineeIds = ['INS-001', 'INS-002', 'INS-003', 'INS-004'];
+
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">MD &amp; Manager Training Analytics</h1>
+            <p class="text-sm text-slate-600">Inspect every candidate’s 7-day progress, mock client calls, quotations, documents, and mentor tickets.</p>
+          </div>
+          <button id="export-csv" class="inline-flex items-center gap-1.5 navy-bg hover:bg-[#0f2952] text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Export Results CSV
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-sm">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mock Client Name (Shown to All Trainees)</label>
+              <input id="adm-mc-name" type="text" value="${esc(STORE.mockClientName)}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Manager Phone Number for Mock Calls</label>
+              <input id="adm-mc-phone" type="text" value="${esc(STORE.mockClientPhone)}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <button id="adm-save-mc" class="teal-bg hover:bg-[#0b5953] text-white text-sm font-semibold px-4 py-2 rounded-lg transition">Update Mock Client Info</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Candidate</th>
+                <th class="px-4 py-3">Progress</th>
+                <th class="px-4 py-3">Typing</th>
+                <th class="px-4 py-3">Rates Quiz</th>
+                <th class="px-4 py-3">Sheet Test</th>
+                <th class="px-4 py-3">Pay / Final</th>
+                <th class="px-4 py-3">Calls / Docs</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              ${traineeIds.map(id => {
+                const acc = ACCOUNTS[id];
+                const { pct, d } = getUserProgress(id);
+                const avg = calcOverallScore(d);
+                const st = getStatusBadge(pct, avg);
+                return `
+                  <tr>
+                    <td class="px-4 py-3">
+                      <div class="font-bold text-slate-900">${acc.name}</div>
+                      <div class="text-xs text-slate-500">${acc.id}</div>
+                    </td>
+                    <td class="px-4 py-3 font-semibold">${pct}%</td>
+                    <td class="px-4 py-3 font-mono text-xs">${d.day1.typingWpm ? `${d.day1.typingWpm} WPM` : '—'}</td>
+                    <td class="px-4 py-3 font-mono text-xs">${d.day2.score !== null ? `${d.day2.score}%` : '—'}</td>
+                    <td class="px-4 py-3 font-mono text-xs">${d.day3.score !== null ? `${d.day3.score}%` : '—'}</td>
+                    <td class="px-4 py-3 font-mono text-xs">${d.day4.payScore !== null ? `${d.day4.payScore}%` : '—'} / ${d.day7.score !== null ? `${d.day7.score}%` : '—'}</td>
+                    <td class="px-4 py-3 text-xs">${d.day5.logs.length} calls · ${d.day6.docs.length} docs</td>
+                    <td class="px-4 py-3"><span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${st.cls}">${st.text}</span></td>
+                    <td class="px-4 py-3"><button data-view="${id}" class="view-cand text-xs font-semibold navy-text hover:underline whitespace-nowrap">Review &amp; Reply</button></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById('adm-save-mc').addEventListener('click', () => {
+        STORE.mockClientName = document.getElementById('adm-mc-name').value.trim();
+        STORE.mockClientPhone = document.getElementById('adm-mc-phone').value.trim();
+        saveStore();
+        showToast('Mock client details updated for all trainees!');
+      });
+
+      document.getElementById('export-csv').addEventListener('click', () => {
+        const lines = ['ID,Name,ProgressPct,TypingWPM,TypingAcc,RatesQuiz,SheetTest,PayQuiz,FinalQA,CallsLogged,DocsUploaded,MentorTickets,AvgScore'];
+        traineeIds.forEach(id => {
+          const { pct, d } = getUserProgress(id);
+          lines.push([id, `"${ACCOUNTS[id].name}"`, pct, d.day1.typingWpm, d.day1.typingAcc, d.day2.score ?? '', d.day3.score ?? '', d.day4.payScore ?? '', d.day7.score ?? '', d.day5.logs.length, d.day6.docs.length, d.day6.mentorTickets.length, calcOverallScore(d)].join(','));
+        });
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'Inspire_BDA_7Day_Results.csv';
+        a.click();
+        showToast('CSV exported!');
+      });
+
+      el.querySelectorAll('.view-cand').forEach(btn => {
+        btn.addEventListener('click', () => openCandidateModal(btn.dataset.view));
+      });
+    }
+
+    function openCandidateModal(uid) {
+      const acc = ACCOUNTS[uid];
+      const d = STORE.users[uid];
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">${acc.name} (${acc.id})</h2>
+            <p class="text-xs text-slate-500">${acc.email} · ${acc.phone}</p>
+          </div>
+          <button id="close-modal" class="text-slate-500 hover:text-slate-900 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <div class="space-y-4 text-xs">
+          <div>
+            <h3 class="font-bold text-sm navy-text mb-1">Saved Quotation (Day 4)</h3>
+            ${d.day4.quote ? `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">${esc(d.day4.quote.clientName)} — <strong>${esc(d.day4.quote.serviceName)}</strong> (${esc(d.day4.quote.currency)} ${d.day4.quote.amount}, ${esc(d.day4.quote.split)}, APC note: ${d.day4.quote.apcNote ? 'Yes' : 'No'})</div>` : '<p class="text-slate-500">Not submitted yet.</p>'}
+          </div>
+
+          <div>
+            <h3 class="font-bold text-sm navy-text mb-1">Mock Client Call Logs (Day 5)</h3>
+            ${d.day5.logs.length ? d.day5.logs.map((log, i) => `
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-2">
+                <div class="font-semibold">${esc(log.outcome)} · ${esc(log.service)} <span class="text-slate-400 font-normal">(${esc(log.time)})</span></div>
+                <div class="mt-1"><strong>Query:</strong> ${esc(log.query)}</div>
+                <div><strong>Reply:</strong> ${esc(log.reply)}</div>
+                <div class="mt-2 flex gap-2">
+                  <input data-fb-idx="${i}" type="text" value="${esc(log.managerFeedback || '')}" placeholder="Write Manager feedback/correction..." class="fb-input flex-1 rounded border border-slate-300 px-2 py-1">
+                  <button data-fb-save="${i}" class="fb-save teal-bg text-white px-2.5 py-1 rounded font-semibold">Save</button>
+                </div>
+              </div>
+            `).join('') : '<p class="text-slate-500">No calls logged yet.</p>'}
+          </div>
+
+          <div>
+            <h3 class="font-bold text-sm navy-text mb-1">Mentor / R&amp;D Tickets (Day 6)</h3>
+            ${d.day6.mentorTickets.length ? d.day6.mentorTickets.map((t, i) => `
+              <div class="bg-teal-50 border border-teal-200 rounded-lg p-3 mb-2">
+                <div class="font-semibold text-teal-900">${esc(t.area)}</div>
+                <div class="text-teal-900 mt-0.5">${esc(t.question)}</div>
+                <div class="mt-2 flex gap-2">
+                  <input data-mt-idx="${i}" type="text" value="${esc(t.reply || '')}" placeholder="Write R&D / Mentor reply..." class="mt-input flex-1 rounded border border-teal-300 px-2 py-1 bg-white">
+                  <button data-mt-save="${i}" class="mt-save navy-bg text-white px-2.5 py-1 rounded font-semibold">Reply</button>
+                </div>
+              </div>
+            `).join('') : '<p class="text-slate-500">No mentor tickets yet.</p>'}
+          </div>
+
+          <div>
+            <h3 class="font-bold text-sm navy-text mb-1">Day 7 Final Journey Summary</h3>
+            <p class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-700">${d.day7.finalSummary ? esc(d.day7.finalSummary) : 'Not submitted yet.'}</p>
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      lucide.createIcons();
+
+      document.getElementById('close-modal').addEventListener('click', () => {
+        document.getElementById('modal-overlay').classList.add('hidden');
+        renderAdmin();
+        lucide.createIcons();
+      });
+      box.querySelectorAll('.fb-save').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.fbSave);
+          d.day5.logs[i].managerFeedback = box.querySelector(`input[data-fb-idx="${i}"]`).value.trim();
+          saveStore();
+          showToast('Manager feedback saved!');
+        });
+      });
+      box.querySelectorAll('.mt-save').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.mtSave);
+          d.day6.mentorTickets[i].reply = box.querySelector(`input[data-mt-idx="${i}"]`).value.trim();
+          saveStore();
+          showToast('Mentor reply saved!');
+        });
+      });
+    }
+
+    document.getElementById('modal-overlay').addEventListener('click', e => {
+      if (e.target.id === 'modal-overlay') {
+        e.target.classList.add('hidden');
+      }
+    });
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>

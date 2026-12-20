@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Inspire Solution — 7-Day MD-Led Training Roadmap &amp; 2026 PhD Industry Playbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    /* Utilitarian · Operations Playbook · Compact answer-first hero · 8-section arc · IBM Plex Sans + IBM Plex Mono · Crisp white + Inspire Navy (#14366B) + Deep Teal (#0F766E) · 0px radius · Hero metric strip · Single-client 3-day simulation flow · Horizontal timeline SVG + Geometric pipeline SVG */
+    :root {
+      --paper: #FFFFFF;
+      --ink: #0F172A;
+      --ink2: #1E293B;
+      --mute: #475569;
+      --hair: #CBD5E1;
+      --accent: #14366B;
+      --accent-text: #102B54;
+      --accent-2: #0F766E;
+      --accent-2-text: #0B5953;
+      --pad-x: clamp(24px, 9vw, 108px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+    body {
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.58;
+      padding: 56px var(--pad-x) 88px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .col-12 { grid-column: 1 / -1; }
+    .col-8 { grid-column: span 8; }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .measure { max-width: 68ch; }
+
+    /* Hero */
+    .hero {
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 28px;
+      margin-bottom: 36px;
+    }
+    h1 {
+      font-size: clamp(34px, 4.2vw, 52px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin: 0 0 14px 0;
+      text-wrap: pretty;
+    }
+    .deck {
+      font-size: 18px;
+      line-height: 1.5;
+      color: var(--ink2);
+      max-width: 66ch;
+      margin: 0 0 24px 0;
+    }
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+      border-top: 1px solid var(--hair);
+      padding-top: 18px;
+    }
+    .stat-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--accent-text);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .stat-lbl {
+      font-size: 13px;
+      color: var(--mute);
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+
+    /* Sections */
+    .sec-s {
+      margin-top: 64px;
+      padding-top: 24px;
+      border-top: 1px solid var(--hair);
+    }
+    h2 {
+      font-size: clamp(24px, 2.6vw, 32px);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--accent-text);
+      margin: 0 0 14px 0;
+      text-wrap: pretty;
+    }
+    h3 {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--ink);
+      margin: 22px 0 8px 0;
+    }
+    p { margin: 0 0 14px 0; }
+    ul, ol { margin: 0 0 14px 0; padding-left: 20px; }
+    li { margin-bottom: 6px; line-height: 1.5; }
+    .mono {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    a:hover { color: var(--accent-2-text); }
+
+    /* Full-bleed band (max 1) */
+    .band {
+      margin-inline: calc(-1 * var(--pad-x));
+      padding: 40px var(--pad-x);
+      background: #F1F5F9;
+      margin-top: 64px;
+      border-top: 1px solid var(--hair);
+      border-bottom: 1px solid var(--hair);
+    }
+
+    /* Split layout */
+    .split-head {
+      padding-right: 16px;
+    }
+    .strip-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      margin-top: 18px;
+    }
+    .strip-item {
+      border-top: 2px solid var(--accent);
+      padding-top: 12px;
+    }
+    .strip-item.teal { border-top-color: var(--accent-2); }
+    .strip-item h3 { margin-top: 0; font-size: 17px; }
+
+    /* Pull quote */
+    blockquote {
+      margin: 28px 0;
+      padding: 4px 0 4px 22px;
+      border-left: 3px solid var(--accent-2);
+      font-size: clamp(20px, 2.2vw, 26px);
+      line-height: 1.38;
+      color: var(--ink);
+      font-weight: 500;
+      max-width: 54ch;
+    }
+
+    /* Tables (max 3, open canvas, no zebra) */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 18px 0 10px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    thead th {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      color: var(--accent-text);
+      border-bottom: 2px solid var(--accent);
+      padding: 10px 10px;
+      vertical-align: bottom;
+    }
+    tbody td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--hair);
+      vertical-align: top;
+      color: var(--ink2);
+    }
+    td.num, th.num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    /* Figures & SVG */
+    figure {
+      margin: 26px 0;
+      padding: 0;
+    }
+    .fig-title {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--ink);
+      margin: 0 0 12px 0;
+    }
+    figcaption {
+      font-size: 12.5px;
+      color: var(--mute);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+    svg text { font-family: 'IBM Plex Sans', sans-serif; }
+    svg .tick { font-family: 'IBM Plex Mono', monospace; font-size: 13px; fill: #475569; }
+    svg .bar-group { transition: opacity 0.15s ease; }
+    svg:hover .bar-group:not(:hover) { opacity: 0.45; }
+
+    /* Ordered sources */
+    ol.sources {
+      font-size: 14px;
+      color: var(--ink2);
+      padding-left: 22px;
+    }
+    ol.sources li { margin-bottom: 8px; }
+
+    @media screen and (max-width: 900px) {
+      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .col-8, .col-4, .col-6 { grid-column: 1 / -1; }
+      .strip-3 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+      :root { --pad-x: 4mm; }
+      html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+      *:not(.img-wrap) { overflow: visible !important; }
+      * { white-space: normal !important; }
+      section, .sec, .sec-s { margin-top: 32px !important; }
+      table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+      thead { display: table-header-group; }
+      tfoot { display: table-row-group; }
+      th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+      img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+      pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+      tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+      h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+      p { orphans: 3; widows: 3; }
+      main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+      .strip-3, .hero-stats { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+
+    <!-- HERO -->
+    <header class="hero">
+      <h1>From legacy script to global research advisory: 7-day intensive BDE training roadmap</h1>
+      <p class="deck">Operational audit of Inspire Solution’s legacy training manual (v1.3), microscopic 2026 PhD publishing industry reality, a complete 7-day MD-led curriculum with 1-hour daily technical tests, and a continuous 3-day single-client roleplay simulation from cold call to Q1 journal acceptance. Prepared December 20, 2026, for the Palakkad branch onboarding batch.</p>
+      <div class="hero-stats">
+        <div>
+          <div class="stat-num">7 Days</div>
+          <div class="stat-lbl">MD &amp; specialist live Week-1 intensive (Dec 21–27, 2026)</div>
+        </div>
+        <div>
+          <div class="stat-num">60 Min</div>
+          <div class="stat-lbl">Unique daily end-of-day technical test module</div>
+        </div>
+        <div>
+          <div class="stat-num">3 Days</div>
+          <div class="stat-lbl">Continuous single-client simulation (Days 5–7)</div>
+        </div>
+        <div>
+          <div class="stat-num">Feb 2025</div>
+          <div class="stat-lbl">Month UGC-CARE list ended; replaced by 35 parameters</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: ANSWER FIRST / LEGACY PDF AUDIT -->
+    <section class="grid">
+      <div class="col-4 split-head">
+        <h2>The legacy PDF cannot be taught verbatim in 2026</h2>
+      </div>
+      <div class="col-8 measure">
+        <p>Inspire Solution’s uploaded legacy manual (<em>Our Service, Fee, Script – FAQ, Training Questions v1.3</em>) still gives useful bones—the Pre-PhD, On-PhD, and Post-PhD funnel, research tool inventory (MATLAB, Simulink, NS2/NS3, Python, Java, PyCharm, Spyder, Xilinx, Cadence, ANSYS), escalation tiers, and service-by-service breakdown. However, teaching it word-for-word to new Business Development Executives creates immediate credibility, pricing, and regulatory risk.</p>
+        <p>Five major issues appear inside the 12-page PDF itself: it still introduces the company under an older brand name (<strong>“Truex PhD Research Academy, Chennai / Bangalore”</strong>, founded 1998) instead of <strong>Inspire Solution</strong>; it contains spelling errors in core client-facing terms (<em>“Scoups”</em>, <em>“ANYSIS”</em>, <em>“UCG type”</em>, <em>“Gardner”</em>); it quotes <strong>conflicting fees and timelines</strong> between pages 2–4, page 9, and page 10; it tells reps to claim <strong>“assured publication”</strong> and <strong>“any location, any university”</strong> without qualification; and it still cites the <strong>discontinued UGC-CARE framework</strong> alongside legacy Anna University Annexure I/II lists.</p>
+      </div>
+      <div class="col-12">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item in Legacy PDF v1.3</th>
+                <th>Pages 2–4 (Fee Table)</th>
+                <th>Pages 9–10 (FAQ &amp; Fee List)</th>
+                <th>Risk / Action for MD Before Day 1</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Scopus Paper (full package)</strong></td>
+                <td class="num">₹90,000 / $1,350<br>(Pub: 3–4 mo)</td>
+                <td class="num">₹95,000<br>(NT: 3–6 mo; FT: 1 mo)</td>
+                <td>Lock one official rate card before Monday morning; never promise 1-month Scopus publication.</td>
+              </tr>
+              <tr>
+                <td><strong>SCI Paper (full package)</strong></td>
+                <td class="num">₹1,10,000 / $1,600<br>(Pub: 4–5 mo)</td>
+                <td class="num">₹1,30,000<br>(NT: 10–14 mo; FT: 6–10 mo)</td>
+                <td>4–5 mo contradicts 10–14 mo. Industry reality is 6–18+ mo for traditional Q1/SCIE journals.</td>
+              </tr>
+              <tr>
+                <td><strong>SCI Fast-Track (pub only)</strong></td>
+                <td class="num">₹50,000 / $700<br>(Row 8 says “Scopus”)</td>
+                <td class="num">6–10 months<br>(No separate fee)</td>
+                <td>Row 8 typo labels SCI-FT as “Scopus Indexed Journals”. Fix table label before handing to trainees.</td>
+              </tr>
+              <tr>
+                <td><strong>Thesis Writing</strong></td>
+                <td class="num">₹70k–₹1.5L / 100–120 pp<br>(₹10k–₹15k/chapter)</td>
+                <td class="num">₹1,000/page<br>(incl. plag report)</td>
+                <td>Reconcile per-page vs per-chapter pricing and clarify revision rounds included.</td>
+              </tr>
+              <tr>
+                <td><strong>Implementation Only</strong></td>
+                <td class="num">₹40,000 / $550<br>(bundled)</td>
+                <td class="num">₹75k (Python)<br>₹65k (others)</td>
+                <td>Nearly 2× gap between bundled and standalone rate; trainees must know exact quoting rules.</td>
+              </tr>
+              <tr>
+                <td><strong>Brand &amp; Indexing Terms</strong></td>
+                <td>“Truex” (p.1, p.4, p.7–10)</td>
+                <td>“UCG type-45k”, “Annexure I/II”</td>
+                <td>Rebrand fully to <strong>Inspire Solution</strong>. Retire “UGC-CARE approved” and verify each university’s ordinance.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 2026 PHD INDUSTRY ANALYSIS -->
+    <section class="sec-s">
+      <h2>Microscopic state of the global and Indian PhD publishing industry (as of Dec 2026)</h2>
+      <p class="measure">A Business Development Executive who talks to PhD scholars, professors, and scientists in December 2026 operates in a completely different regulatory and technological landscape than even three years ago. Mastering four verified industry shifts separates a respected research advisor from a telecaller who gets hung up on in 20 seconds.</p>
+
+      <div class="strip-3">
+        <div class="strip-item">
+          <h3>1. UGC-CARE is over (Feb 2025)</h3>
+          <p>India’s UGC decided to scrap the UGC-CARE list on October 3, 2024, officially discontinued it on <strong>February 11, 2025</strong>, and replaced it on <strong>July 16, 2025</strong> with <a href="https://ijrretas.com/blog/ugc-care-list-2026-is-it-still-valid/" target="_blank" rel="noopener noreferrer">35 Suggestive Parameters across 8 categories</a>. The archived 1,474-journal file is reference-only. Each university now applies its own written rule—so reps must ask for the scholar’s exact university ordinance first, never pitch “UGC-CARE 2026 PDFs” <a href="https://ijrti.org/blog_html/what-is-ugc-care-list-2025-2026-2027-complete-guide.html" target="_blank" rel="noopener noreferrer">[IJRTI Guide]</a>.</p>
+        </div>
+        <div class="strip-item teal">
+          <h3>2. SCIE vs ESCI &amp; continuous delistings</h3>
+          <p>Web of Science (Clarivate) now assigns a Journal Impact Factor to <em>all</em> Core Collection journals—including ESCI and AHCI—since the 2023 JCR release, yet many Indian universities still mandate <strong>SCIE or SSCI specifically</strong> <a href="https://ijcrt.org/blog_ijcrt/scopus-vs-web-of-science-2026-complete-comparison.html" target="_blank" rel="noopener noreferrer">[Scopus vs WoS 2026]</a>. Meanwhile, Scopus actively purges compromised titles—removing <strong>17 journals in November 2026 alone</strong> <a href="https://researchjournalrank.com/blog/scopus-discontinued-journals-november-2026" target="_blank" rel="noopener noreferrer">[Scopus Discontinued Nov 2026]</a>. Always verify live ISSN/E-ISSN on <code>mjl.clarivate.com</code> and Scopus Sources before pitching.</p>
+        </div>
+        <div class="strip-item">
+          <h3>3. AI disclosure &amp; Turnitin / iThenticate</h3>
+          <p>Under UGC’s 2018 regulations, thesis similarity is graded into four levels: <strong>≤10% (accepted)</strong>, 10–40% (revise), 40–60% (1-year debarment), and &gt;60% (registration cancellation) <a href="https://www.researchexperts.in/ugc-ai-plagiarism-guidelines-2026-complete-guide-for-indian-phd-students/" target="_blank" rel="noopener noreferrer">[UGC Similarity Guide]</a>. On top of similarity, <strong>45 of 50 major publisher AI policies</strong> (reviewed Nov–Dec 2026 across Elsevier, Springer Nature, Wiley, Taylor &amp; Francis, and IEEE) mandate explicit disclosure of substantive AI use—and <strong>none allows AI as an author</strong> <a href="https://manusights.com/blog/journal-ai-policies-2026" target="_blank" rel="noopener noreferrer">[Journal AI Policies 2026]</a>.</p>
+        </div>
+      </div>
+
+      <figure>
+        <div class="fig-title">Traditional Q1 peer review takes 3 to 14+ months—not 30 days</div>
+        <svg viewBox="0 0 720 390" width="100%" role="img" aria-label="Horizontal bar chart of realistic Q1 to Q2 journal publication timelines in weeks">
+          <!-- Axis gridlines -->
+          <line x1="230" y1="30" x2="230" y2="330" stroke="#CBD5E1" stroke-width="1"/>
+          <line x1="320" y1="30" x2="320" y2="330" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+          <line x1="410" y1="30" x2="410" y2="330" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+          <line x1="500" y1="30" x2="500" y2="330" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+          <line x1="590" y1="30" x2="590" y2="330" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+
+          <!-- Ticks (scale: 0 to 120 weeks -> 230 to 635, ~3.375px per week; simpler: 1 wk = 3px, 20 wk = 60px, 0..120 = 360px -> 230..590) -->
+          <text x="230" y="352" text-anchor="middle" class="tick">0</text>
+          <text x="320" y="352" text-anchor="middle" class="tick">30</text>
+          <text x="410" y="352" text-anchor="middle" class="tick">60</text>
+          <text x="500" y="352" text-anchor="middle" class="tick">90</text>
+          <text x="590" y="352" text-anchor="middle" class="tick">120 wks</text>
+          <text x="410" y="376" text-anchor="middle" font-size="12" fill="#475569">Typical submission-to-online-publication timeline (weeks)</text>
+
+          <!-- Bars (x0 = 230, scale = 3px per week) -->
+          <g class="bar-group">
+            <title>IEEE Access (Q1/Q2 Engineering): ~5 weeks average</title>
+            <text x="220" y="59" text-anchor="end" font-size="14" fill="#0F172A">IEEE Access (Eng, OA)</text>
+            <rect x="230" y="42" width="15" height="24" fill="#0F766E"/>
+            <text x="253" y="59" font-size="13" font-weight="600" fill="#0B5953">~5 wks</text>
+          </g>
+
+          <g class="bar-group">
+            <title>MDPI Agronomy (Q1): ~6 weeks average</title>
+            <text x="220" y="101" text-anchor="end" font-size="14" fill="#0F172A">MDPI Agronomy (Q1, OA)</text>
+            <rect x="230" y="84" width="18" height="24" fill="#0F766E"/>
+            <text x="256" y="101" font-size="13" font-weight="600" fill="#0B5953">~6 wks</text>
+          </g>
+
+          <g class="bar-group">
+            <title>Biosafety and Health (Elsevier Q1 OA): ~9 weeks average</title>
+            <text x="220" y="143" text-anchor="end" font-size="14" fill="#0F172A">Elsevier Fast OA (Q1)</text>
+            <rect x="230" y="126" width="27" height="24" fill="#0F766E"/>
+            <text x="265" y="143" font-size="13" font-weight="600" fill="#0B5953">~9 wks</text>
+          </g>
+
+          <g class="bar-group">
+            <title>Frontiers interactive review: ~14 weeks average (96 days)</title>
+            <text x="220" y="185" text-anchor="end" font-size="14" fill="#0F172A">Frontiers (Interactive OA)</text>
+            <rect x="230" y="168" width="42" height="24" fill="#14366B"/>
+            <text x="280" y="185" font-size="13" font-weight="600" fill="#102B54">~14 wks</text>
+          </g>
+
+          <g class="bar-group">
+            <title>Natural Sciences &amp; Engineering peer review alone: 14–17 weeks</title>
+            <text x="220" y="227" text-anchor="end" font-size="14" fill="#0F172A">Nat. Sci. &amp; Eng. (Review)</text>
+            <rect x="272" y="210" width="9" height="24" fill="#14366B"/>
+            <line x1="230" y1="222" x2="272" y2="222" stroke="#CBD5E1" stroke-width="2"/>
+            <text x="289" y="227" font-size="13" font-weight="600" fill="#102B54">14–17 wks</text>
+          </g>
+
+          <g class="bar-group">
+            <title>Scientific Reports (Nature Q1): 9–14 months (39–61 weeks)</title>
+            <text x="220" y="269" text-anchor="end" font-size="14" fill="#0F172A">Scientific Reports (Nature)</text>
+            <rect x="347" y="252" width="66" height="24" fill="#14366B"/>
+            <line x1="230" y1="264" x2="347" y2="264" stroke="#CBD5E1" stroke-width="2"/>
+            <text x="421" y="269" font-size="13" font-weight="600" fill="#102B54">39–61 wks</text>
+          </g>
+
+          <g class="bar-group">
+            <title>Top Economics Q1 journals: up to 26 months (112 weeks)</title>
+            <text x="220" y="311" text-anchor="end" font-size="14" fill="#0F172A">Top Economics Q1 (Max)</text>
+            <rect x="230" y="294" width="336" height="24" fill="#14366B"/>
+            <text x="574" y="311" font-size="13" font-weight="600" fill="#102B54">~112 wks</text>
+          </g>
+        </svg>
+        <figcaption>Note: Range bars show submission-to-publication span; elite journals desk-reject 90%+ of submissions within 1–3 weeks. Source: <a href="https://futurity-publishing.com/scopus-time-guide/" target="_blank" rel="noopener noreferrer">Futurity Publishing Scopus Q1–Q2 Guide (April 2026)</a>.</figcaption>
+      </figure>
+    </section>
+
+    <!-- SECTION 3: THE KALAM STANDARD (ETHICS & PERSUASION) -->
+    <section class="band">
+      <div class="col-12 measure">
+        <h2>The “Kalam Standard”: how to earn trust from a scientist of the highest caliber</h2>
+        <blockquote>“If Dr. A.P.J. Abdul Kalam picked up the phone, he would hang up on hype in five seconds—and stay on the line for ten minutes if you spoke with scientific rigor, honesty, and respect for his authorship.”</blockquote>
+        <p>Great scholars do not buy shortcuts. To persuade a senior scientist, HOD, or perfectionist doctoral candidate, trainees must permanently drop aggressive telemarketing claims (<em>“guaranteed Q1 acceptance in 30 days”</em> or <em>“we will write and publish it for you”</em>) and adopt five ironclad positioning pillars:</p>
+        <ul>
+          <li><strong>Position Inspire Solution as an R&amp;D &amp; Publication Accelerator—never a ghostwriter:</strong> The scholar remains the sole intellectual owner and author. We accelerate literature mapping, simulation/implementation (MATLAB, Python, NS3, SPSS, ANSYS), statistical validation, technical editing, formatting, journal matching, and reviewer-response structure.</li>
+          <li><strong>Zero fake promises on acceptance:</strong> No ethical agency controls an independent peer-review board. What we <em>do</em> guarantee is Q1/SCIE-level technical rigor, live indexing verification before submission, similarity &lt;10%, transparent AI-use compliance, and iterative resubmission/rebuttal support until the paper finds a legitimate indexed home.</li>
+          <li><strong>Lead with live verification:</strong> On the very first call, offer to screen-share or send the journal’s live ISSN Portal record, Clarivate MJL collection badge (SCIE vs ESCI), Scopus Source list status, and COPE membership—proving we protect them from cloned and delisted journals.</li>
+          <li><strong>Speak the anatomy of a real paper:</strong> Use precise vocabulary—<em>problem gap, novelty claim, baseline comparison, ablation study, p-value/confidence interval, LaTeX/Overleaf formatting, double-blind peer review, major vs minor revision</em> (79% of accepted Q1–Q2 papers succeed after 1 revision or fewer; minor revisions carry &gt;90% acceptance odds).</li>
+          <li><strong>Disclose AI transparently:</strong> Align every manuscript with <a href="https://www.elsevier.com/connect/updated-generative-ai-policies-for-journals-supporting-responsible-use-while-protecting-trust" target="_blank" rel="noopener noreferrer">Elsevier’s updated August 2026 policy</a> and Springer/IEEE guidelines—basic grammar checks are exempt, while substantive AI tools in research methods or text preparation require explicit declaration.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 7-DAY TRAINING ROADMAP TABLE -->
+    <section class="sec-s">
+      <h2>Complete 7-day MD-led training roadmap (Dec 21–27, 2026)</h2>
+      <p class="measure">Week 1 runs live at the Palakkad branch, led by Managing Director Ashiq J alongside nationally recognized Deputy Training Specialist Managers. Days 1–4 build complete technical, software, communication, and pricing fluency; Days 5–7 run the continuous single-client capstone simulation. Every day ends with a <strong>mandatory 60-minute EOD technical test</strong>.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Day &amp; Theme</th>
+              <th>Morning Session (11:30 AM–2:00 PM)</th>
+              <th>Afternoon Lab (2:45–5:00 PM)</th>
+              <th>1-Hour EOD Technical Test (5:15–6:15 PM)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Day 1</strong><br>Company &amp; Industry Foundations</td>
+              <td>MD welcome &amp; mission; Pre-PhD / On-PhD / Post-PhD funnel; why UGC-CARE ended (Feb 2025) &amp; 35 Suggestive Parameters; predatory/cloned journal anatomy.</td>
+              <td>Google Workspace onboarding (Gmail, Drive, Docs, Calendar); CRM basics; typing posture &amp; foreign-accent pronunciation warm-up (UK/US/Middle East scholar names &amp; terms).</td>
+              <td><strong>60-min Diagnostic Suite:</strong> 20-min MCQ (40 Qs on services &amp; 2026 indexing) + 15-min Typing Test (target ≥35 WPM, 95% accuracy) + 15-min Accent Listening Test + 10-min self-review.</td>
+            </tr>
+            <tr>
+              <td><strong>Day 2</strong><br>Databases, Quartiles &amp; Tools</td>
+              <td>Scopus vs Web of Science (SCIE, SSCI, AHCI, ESCI); CiteScore vs JCR Impact Factor vs Q1–Q4 quartiles; live lookup on ISSN Portal, Clarivate MJL &amp; Scopus Source List.</td>
+              <td>Overview of all Appendix I domains (AI, Medical Imaging, VLSI, Power, Management, Science) &amp; research tools (MATLAB, Simulink, NS2/NS3, Python, SPSS, ANSYS, Xilinx, Cadence).</td>
+              <td><strong>60-min Verification &amp; Software Test:</strong> Verify 5 live journals (flag 1 ESCI trap &amp; 1 delisted/cloned site) in Google Sheets (formulas: IF, VLOOKUP/XLOOKUP, dropdowns, formatting) + 20-min domain-to-tool matching quiz.</td>
+            </tr>
+            <tr>
+              <td><strong>Day 3</strong><br>Paper Anatomy, Plagiarism &amp; AI</td>
+              <td>Anatomy of a publishable paper (gap, novelty, baseline, results, discussion); Turnitin vs iThenticate vs Copyleaks; UGC similarity Levels 0–3 (&lt;10% rule); publisher AI disclosure rules.</td>
+              <td>Hands-on rewriting drill (how genuine structural synthesis beats synonym-swapping); reading a similarity PDF report; creating a clean client Intake Sheet for the R&amp;D team.</td>
+              <td><strong>60-min Technical Quality Test:</strong> Rewrite a 250-word flagged literature paragraph into original academic prose + draft an AI-disclosure statement + build a structured R&amp;D handoff ticket + 15-min speed MCQ.</td>
+            </tr>
+            <tr>
+              <td><strong>Day 4</strong><br>Pricing, Quotations &amp; Objections</td>
+              <td>Master fee architecture (Pre-PhD, On-PhD, Post-PhD, standalone vs bundled, INR vs USD, normal vs fast track, APC vs service fee); escalation triggers to Manager/MD.</td>
+              <td>Quotation-building workshop in Google Docs/Sheets; handling top 10 objections (<em>“Why so expensive?”, “Can you guarantee Q1 in 1 month?”, “Is this legal?”</em>); patience &amp; active-listening drills.</td>
+              <td><strong>60-min Commercial Mastery Test:</strong> Generate 3 custom client quotations in 25 min (domestic INR, international USD, custom implementation-only) + 20-min rapid-fire objection handling + 15-min mass &amp; individual follow-up email speed test.</td>
+            </tr>
+            <tr>
+              <td><strong>Day 5</strong><br>Capstone Pt. 1 — Cold Call &amp; Discovery</td>
+              <td>Telecalling psychology (courtesy power words, vocal energy, silence handling, Kalam-level respect); briefing on the <strong>assigned simulated client profile</strong> (data sheet only—no script).</td>
+              <td>First live cold-call rehearsal, follow-up WhatsApp/email drafting, and discovery-matrix logging in the tracker.</td>
+              <td><strong>60-min Live Roleplay Test (Phase 1):</strong> 15-min timed prep from raw client data + 20-min <strong>recorded live cold call</strong> with Manager playing client + 15-min post-call discovery summary &amp; follow-up mail + 10-min scoring debrief.</td>
+            </tr>
+            <tr>
+              <td><strong>Day 6</strong><br>Capstone Pt. 2 — R&amp;D, QA &amp; Payment</td>
+              <td>Translating client discovery into exact topic options, 3-tier Q1/Q2/Q3 target journals, R&amp;D technical brief, plagiarism/AI compliance plan, and milestone payment schedule.</td>
+              <td>Mid-call scenario twists (budget shock, university insisting on SCIE only, high Turnitin score, urgent viva deadline, switching from normal to fast track).</td>
+              <td><strong>60-min Live Roleplay Test (Phase 2):</strong> 25-min recorded pitch call presenting topic, top Q1 target journal, R&amp;D workflow, similarity &lt;10% protocol &amp; <strong>full payment scenario negotiation</strong> + 20-min quotation &amp; R&amp;D handoff ticket + 15-min debrief.</td>
+            </tr>
+            <tr>
+              <td><strong>Day 7</strong><br>Capstone Pt. 3 — Review to Acceptance</td>
+              <td>Submission portal workflow, desk-reject triage, peer-review rebuttal letter structure (Major vs Minor revisions), APC invoices, online-first vs indexing lag, and Post-PhD upsells (Guideship, PDF, D.Sc./D.Litt., abroad placement).</td>
+              <td>Full dry-run integrating feedback from Days 5–6; Week-1 performance audit compiling scores for MD &amp; Board 2-week fast-track review.</td>
+              <td><strong>60-min Live Roleplay Test (Phase 3):</strong> 25-min recorded call handling a <strong>Major Revision / Desk Reject crisis</strong> with the same client, steering to acceptance &amp; closing Post-PhD guideship/PDF upsell + 20-min comprehensive closing MCQ + 15-min final Week-1 reflection.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 5: 3-DAY SINGLE-CLIENT SIMULATION ARCHITECTURE -->
+    <section class="sec-s">
+      <h2>The 3-day single-client simulation: end-to-end realistic execution (Days 5–7)</h2>
+      <p class="measure">Instead of isolated roleplays, every trainee manages <strong>one continuous, realistic client</strong> across Days 5, 6, and 7—played live by a Training Manager. Before Day 5 begins, the trainee receives only a raw lead sheet (name, phone, department, rough status). Here is the recommended standard persona:</p>
+      <p class="measure"><strong>Sample Client File — Dr. Arvind Menon (Assistant Professor, ECE, Kozhikode):</strong> Part-time PhD scholar entering Year 3. Working on <em>“Low-Power Edge AI Fault Detection for Smart Microgrids”</em> (MATLAB/Python). University ordinance requires <strong>2 SCIE/Scopus Q1–Q2 papers</strong> before thesis submission in 14 months; no draft written yet; skeptical of consultancies after seeing a colleague scammed by a cloned journal; sensitive to budget (initially asks for ₹40,000 all-in).</p>
+
+      <figure>
+        <div class="fig-title">One client, three progressive days: full lifecycle from cold call to Q1 acceptance</div>
+        <svg viewBox="0 0 720 260" width="100%" role="img" aria-label="3-day continuous single-client roleplay simulation pipeline">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#14366B"/>
+            </marker>
+          </defs>
+
+          <!-- Day 5 Box -->
+          <rect x="20" y="28" width="206" height="196" fill="#F8FAFC" stroke="#14366B" stroke-width="2"/>
+          <rect x="20" y="28" width="206" height="36" fill="#14366B"/>
+          <text x="123" y="51" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">DAY 5 · COLD CALL</text>
+          <text x="34" y="88" font-size="13" font-weight="600" fill="#0F172A">1. Intro &amp; Hook</text>
+          <text x="34" y="106" font-size="12" fill="#475569">Earn 2 min; drop hype</text>
+          <text x="34" y="132" font-size="13" font-weight="600" fill="#0F172A">2. Discovery Qs</text>
+          <text x="34" y="150" font-size="12" fill="#475569">Ordinance, timeline, tool</text>
+          <text x="34" y="176" font-size="13" font-weight="600" fill="#0F172A">3. Trust Proof</text>
+          <text x="34" y="194" font-size="12" fill="#475569">Offer live ISSN/MJL check</text>
+          <text x="34" y="212" font-size="12" font-weight="600" fill="#0B5953">Gate: Follow-up email sent</text>
+
+          <!-- Arrow 1 -->
+          <line x1="226" y1="126" x2="255" y2="126" stroke="#14366B" stroke-width="2" marker-end="url(#arr)"/>
+
+          <!-- Day 6 Box -->
+          <rect x="257" y="28" width="206" height="196" fill="#F8FAFC" stroke="#0F766E" stroke-width="2"/>
+          <rect x="257" y="28" width="206" height="36" fill="#0F766E"/>
+          <text x="360" y="51" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">DAY 6 · R&amp;D &amp; QUOTE</text>
+          <text x="271" y="88" font-size="13" font-weight="600" fill="#0F172A">1. Topic &amp; Q1 Target</text>
+          <text x="271" y="106" font-size="12" fill="#475569">3 options + SCIE check</text>
+          <text x="271" y="132" font-size="13" font-weight="600" fill="#0F172A">2. R&amp;D + QA Plan</text>
+          <text x="271" y="150" font-size="12" fill="#475569">Python sim, &lt;10% Turnitin</text>
+          <text x="271" y="176" font-size="13" font-weight="600" fill="#0F172A">3. Payment Scenarios</text>
+          <text x="271" y="194" font-size="12" fill="#475569">Milestones, INR/USD, APC</text>
+          <text x="271" y="212" font-size="12" font-weight="600" fill="#0B5953">Gate: Signed quote &amp; ticket</text>
+
+          <!-- Arrow 2 -->
+          <line x1="463" y1="126" x2="492" y2="126" stroke="#14366B" stroke-width="2" marker-end="url(#arr)"/>
+
+          <!-- Day 7 Box -->
+          <rect x="494" y="28" width="206" height="196" fill="#F8FAFC" stroke="#14366B" stroke-width="2"/>
+          <rect x="494" y="28" width="206" height="36" fill="#14366B"/>
+          <text x="597" y="51" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">DAY 7 · ACCEPTANCE</text>
+          <text x="508" y="88" font-size="13" font-weight="600" fill="#0F172A">1. Revision Crisis</text>
+          <text x="508" y="106" font-size="12" fill="#475569">Major Rev / Desk Reject</text>
+          <text x="508" y="132" font-size="13" font-weight="600" fill="#0F172A">2. Rebuttal &amp; Resubmit</text>
+          <text x="508" y="150" font-size="12" fill="#475569">Point-by-point R&amp;D reply</text>
+          <text x="508" y="176" font-size="13" font-weight="600" fill="#0F172A">3. Publish &amp; Post-PhD</text>
+          <text x="508" y="194" font-size="12" fill="#475569">Online-first → PDF/Guide</text>
+          <text x="508" y="212" font-size="12" font-weight="600" fill="#0B5953">Gate: Acceptance &amp; retention</text>
+        </svg>
+        <figcaption>Manager stays in character as the same scholar across all three days, injecting unplanned curveballs each afternoon to test composure, ethics, and technical mastery.</figcaption>
+      </figure>
+
+      <h3>Injected client scenarios every trainee must crack</h3>
+      <p class="measure">During Days 5–7, the roleplaying manager triggers four real-world stress scenarios: (1) <strong>The Predatory-Journal Fear</strong>—asking for proof the journal isn’t cloned or delisted (trainee must demonstrate live ISSN, Scopus, and Clarivate MJL verification); (2) <strong>The “₹40k All-In” Squeeze</strong>—negotiating from full Q1/SCIE bundle down to a modular entry package (e.g., Proposal + Implementation, or Plagiarism/Formatting check) without discounting core margins; (3) <strong>The 28% Turnitin + AI Flag Shock</strong>—explaining UGC Level 1 revision rules and coordinating manual R&amp;D restructuring rather than automated paraphrasing; and (4) <strong>The Major Revision Panic</strong>—keeping a stressed scholar calm, noting that ~50% of major-revision papers achieve acceptance when every reviewer point is answered rigorously with updated experiments.</p>
+    </section>
+
+    <!-- SECTION 6: PAYMENT SCENARIOS & ESCALATION MATRIX -->
+    <section class="sec-s">
+      <h2>Payment scenarios, milestone framing &amp; escalation matrix</h2>
+      <p class="measure">Never dump a single lump-sum figure on a first call. Trainees learn to anchor fees to <strong>exact milestones</strong> and immediately escalate red-flag requests (guaranteed 1-month acceptance, IEEE pricing, unvisited admissions, or custom discounts) to their Team Lead, Territory Manager, or MD.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Client Scenario / Service</th>
+              <th>Legacy Fee Range (Confirm w/ MD)</th>
+              <th>Recommended Milestone Split</th>
+              <th>Escalation / Mandatory Disclosure</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Pre-PhD Admission &amp; Proposal</strong></td>
+              <td class="num">₹15k–₹25k (Proposal)<br>₹75k / $1,550 (Full)</td>
+              <td>40% university shortlisting &amp; area → 30% proposal/lit survey → 30% application/guide coordination</td>
+              <td><strong>Escalate</strong> “no-visit” or entrance-waiver requests to Territory Manager. Verify NET/GATE/SET exemptions per university.</td>
+            </tr>
+            <tr>
+              <td><strong>On-PhD — Scopus Package</strong></td>
+              <td class="num">₹90k–₹95k / $1,350<br>(Pub only: ₹20k–₹35k)</td>
+              <td>30% gap/topic &amp; R&amp;D start → 40% implementation + draft + &lt;10% report → 30% submission support</td>
+              <td>Separate <strong>service fee</strong> from third-party journal APC (paid directly to publisher after acceptance). <strong>Escalate</strong> &lt;60-day demands.</td>
+            </tr>
+            <tr>
+              <td><strong>On-PhD — SCI / SCIE Q1–Q2</strong></td>
+              <td class="num">₹1.1L–₹1.3L / $1,600<br>(Pub only: ₹25k–₹50k)</td>
+              <td>30% novelty &amp; baseline design → 40% R&amp;D validation &amp; LaTeX draft → 30% submission + rebuttal rounds</td>
+              <td>Disclose realistic <strong>3–14+ month</strong> peer-review cycle &amp; zero control over editorial acceptance. Confirm SCIE vs ESCI rule first.</td>
+            </tr>
+            <tr>
+              <td><strong>IEEE Transactions / Flagship</strong></td>
+              <td class="num">₹2.0L–₹3.5L<br>(12–15 mo est.)</td>
+              <td>Custom staged contract drafted with R&amp;D Lead &amp; MD approval</td>
+              <td><strong>Mandatory escalation</strong> to MD/Senior Manager before quoting any IEEE Transactions figure or timeline.</td>
+            </tr>
+            <tr>
+              <td><strong>Standalone Modular Entry</strong><br>(Plagiarism, Implementation, Thesis)</td>
+              <td class="num">Plag: ₹10k–₹15k<br>Impl: ₹40k–₹75k<br>Thesis: ₹1k/pp or ₹70k–₹1.5L</td>
+              <td>50% upfront on confirmed scope → 50% on verified output &amp; clean similarity report</td>
+              <td>Best conversion tool for budget-constrained or skeptical clients. Document exact tool (MATLAB/Python/SPSS) &amp; page cap.</td>
+            </tr>
+            <tr>
+              <td><strong>Post-PhD (Guideship, PDF, Abroad)</strong></td>
+              <td class="num">Custom quote<br>(Manager approved)</td>
+              <td>Retainer for documentation &amp; matching → balance on formal fellowship/guideship onboarding</td>
+              <td>Only pitch after thesis completion or Q1 acceptance milestone. Invite qualified scholars to Expert Guides Panel.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 7: EVALUATION RUBRIC & 2-WEEK FAST-TRACK -->
+    <section class="sec-s grid">
+      <div class="col-4 split-head">
+        <h2>Scoring rubric &amp; 2-week fast-track gate</h2>
+      </div>
+      <div class="col-8 measure">
+        <p>Every trainee’s daily 60-minute test feeds a single <strong>100-point Week-1 Readiness Scorecard</strong> (reviewed at the end of Week 2 by the Board of Directors and Managing Director). Trainees who combine top scores with curiosity, humility, and strong team play qualify to skip straight to the final 3-round mock test on Day 14.</p>
+        <ul>
+          <li><strong>Technical &amp; Industry Accuracy (25 pts):</strong> Correctly distinguishes SCIE vs ESCI, Scopus vs WoS, UGC’s 35 Suggestive Parameters (post-Feb 2025), similarity &lt;10%, AI disclosure rules, and tool-to-domain mapping.</li>
+          <li><strong>Live Call Composure &amp; Persuasion (25 pts):</strong> Vocal clarity, active listening, zero robotic script-reading, zero false promises, handles hostile/skeptical questions with calm authority.</li>
+          <li><strong>End-to-End Lifecycle &amp; R&amp;D Handoff (20 pts):</strong> Clean Intake Sheet, accurate problem-gap framing, journal verification sheet with live URLs/ISSNs, and revision-crisis recovery.</li>
+          <li><strong>Pricing, Quotations &amp; Escalation Discipline (15 pts):</strong> Flawless INR/USD arithmetic, clear service-fee vs APC separation, proper milestone splits, escalates red flags immediately.</li>
+          <li><strong>Workspace Speed &amp; Follow-Up Execution (15 pts):</strong> Typing ≥35 WPM, Google Sheets formulas without errors, crisp individual/mass follow-up emails dispatched within 10 minutes of call end.</li>
+        </ul>
+        <p><strong>Fast-Track Threshold:</strong> <strong>≥85/100</strong> average across Days 1–7, zero fabricated indexing/guarantee claims on any recorded call, and positive HR/mentor culture endorsement → eligible for the <strong>2-week fast-track final 3-round mock test</strong> (Theoretical MCQ + Live Recorded Client Call + Real-Time Tech Handling).</p>
+      </div>
+    </section>
+
+    <!-- SECTION 8: SOURCES -->
+    <section class="sec-s">
+      <h2>Sources</h2>
+      <ol class="sources">
+        <li><a href="https://ijrretas.com/blog/ugc-care-list-2026-is-it-still-valid/" target="_blank" rel="noopener noreferrer">UGC CARE List 2026: Is It Still Valid? — IJRRETAS (Oct 2026)</a> (Discontinuation notice of Feb 11, 2025; Suggestive Parameters notice of July 16, 2025; 1,474 reference-only titles).</li>
+        <li><a href="https://ijrti.org/blog_html/what-is-ugc-care-list-2025-2026-2027-complete-guide.html" target="_blank" rel="noopener noreferrer">What Is the UGC-CARE List? 2025, 2026, 2027 Guide — IJRTI (Dec 2026)</a> (35 Suggested Parameters across 8 categories; 2022 PhD Regulation context).</li>
+        <li><a href="https://ijcrt.org/blog_ijcrt/scopus-vs-web-of-science-2026-complete-comparison.html" target="_blank" rel="noopener noreferrer">Scopus vs Web of Science 2026: Complete Comparison Guide — IJCRT (Oct 2026)</a> (SCIE vs ESCI/AHCI JIF updates, CiteScore vs JCR Impact Factor).</li>
+        <li><a href="https://researchjournalrank.com/blog/scopus-discontinued-journals-november-2026" target="_blank" rel="noopener noreferrer">Scopus Discontinued Journals November 2026 — ResearchJournalRank (Dec 2026)</a> (17 titles added to discontinued list in Nov 2026).</li>
+        <li><a href="https://futurity-publishing.com/scopus-time-guide/" target="_blank" rel="noopener noreferrer">How Long Does It Really Take to Publish in Scopus Q1–Q2? — Futurity Publishing (Apr 2026)</a> (2025–2026 peer-review timelines, desk-reject &amp; major/minor revision rates).</li>
+        <li><a href="https://manusights.com/blog/journal-ai-policies-2026" target="_blank" rel="noopener noreferrer">Journal AI Policies 2026: What Authors Must Know — Manusights (Dec 2026)</a> (45 of 50 major publisher policies requiring AI disclosure; none permitting AI authorship).</li>
+        <li><a href="https://www.elsevier.com/connect/updated-generative-ai-policies-for-journals-supporting-responsible-use-while-protecting-trust" target="_blank" rel="noopener noreferrer">Updated Generative AI Policies for Journals — Elsevier (Aug 2026)</a> (Separate AI declaration, Methods disclosure, primary research image rules).</li>
+        <li><a href="https://www.researchexperts.in/ugc-ai-plagiarism-guidelines-2026-complete-guide-for-indian-phd-students/" target="_blank" rel="noopener noreferrer">UGC AI Plagiarism Guidelines 2026 — Research Experts (Aug 2026)</a> (Turnitin/iThenticate/Copyleaks landscape and UGC 2018 Similarity Levels 0–3).</li>
+        <li>Internal uploaded document: <em>Our Service, Fee, Script - FAQ, Training Questions v1.3</em> (12-page legacy training PDF).</li>
+      </ol>
+    </section>
+
+  </main>
+</body>
+</html>
