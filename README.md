@@ -1,7 +1,11 @@
-# Inspire Solution PhD Portal (v14-live)
+# Inspire Solution PhD Portal (v16-live)
 
 Permanent Live Portal Package for GitHub Pages (`inspire-solution.github.io`).
 
-## New in v14-live
-- **Branch Chat (WhatsApp-style Group Chat & Meetings)** for MD and Employees (isolated per branch + `All Branches (HQ)` announcements).
-- Includes real-time sync, WhatsApp green/white bubbles with double ticks, quoted replies, emoji reactions, pinned messages, message search, and interactive **📅 Meeting Cards** with one-tap **Join Meeting ↗**.
+## Hierarchy Enforced in v16-live
+`Managing Director (MD)` → `HR & Accounts Managers (All Branches)` → `Team Leaders (Branch)` → `Employees (Branch)`
+
+- **MD:** Supervises & assigns tasks to Managers, Team Leaders, and Employees.
+- **Managers (HR / Accounts):** Supervise Team Leaders & Employees across all branches (HR can assign tasks & update branches for Team Leads & Employees).
+- **Team Leaders:** Report to Managers & MD; assign tasks and lead sheets only to Employees in their own branch.
+- **Employees:** Report to their branch's Team Leader → Managers.

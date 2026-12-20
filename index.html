@@ -229,6 +229,43 @@
     const BRANCHES = ['Palakkad Branch', 'Mysore (HQ)', 'Delhi', 'Mumbai', 'Kolkata', 'Germany', 'Abu Dhabi (UAE)', 'Canada'];
     function pBranch(id) { const p = CACHE.profiles.find(x => x.id === id); return (p && p.branch) ? p.branch : 'Palakkad Branch'; }
     let activeBranchFilter = 'ALL';
+    const ROLE_META = {
+      admin:            { label: 'Managing Director (MD)',           short: 'MD',        desig: 'Managing Director',                       console: 'Employer / MD Console' },
+      hr_manager:       { label: 'HR Manager (All Branches)',        short: 'HR MGR',    desig: 'Head of People & Talent Operations',      console: 'HR Manager Console · All Branches' },
+      accounts_manager: { label: 'Accounts Manager (All Branches)',  short: 'ACC MGR',   desig: 'Head of Finance & Accounts Operations',   console: 'Accounts Console · All Branches' },
+      team_lead:        { label: 'Team Leader (Branch Lead)',        short: 'TEAM LEAD', desig: 'Branch Operations & Client Success Lead', console: 'Team Leader Console' },
+      employee:         { label: 'Employee (BDA / Staff)',           short: 'STAFF',     desig: 'Business Development Associate',          console: 'Employee Workspace' },
+      client:           { label: 'Client (PhD Scholar)',             short: 'CLIENT',    desig: 'PhD Scholar',                             console: 'PhD Scholar Portal' }
+    };
+    const ROLE_ORDER = ['admin', 'hr_manager', 'accounts_manager', 'team_lead', 'employee', 'client'];
+    function roleBadge(r) { return (ROLE_META[r] && ROLE_META[r].short) || String(r || '').toUpperCase(); }
+    function isMD() { return profile?.role === 'admin'; }
+    function isHR() { return profile?.role === 'hr_manager'; }
+    function isAcc() { return profile?.role === 'accounts_manager'; }
+    function isTL() { return profile?.role === 'team_lead'; }
+    function isAllBranchMgr() { return isMD() || isHR() || isAcc(); }
+    function isStaffProfile(p) { return p && ['admin','hr_manager','accounts_manager','team_lead','employee'].includes(p.role); }
+    function getMyTeamLeads() {
+      const b = profile?.branch || 'Palakkad Branch';
+      return CACHE.profiles.filter(p => p.role === 'team_lead' && (p.branch || 'Palakkad Branch') === b);
+    }
+    function getManagers() {
+      return CACHE.profiles.filter(p => ['hr_manager', 'accounts_manager'].includes(p.role));
+    }
+    function reportingText(p) {
+      if (!p || p.role === 'admin' || p.role === 'client') return '';
+      if (['hr_manager', 'accounts_manager'].includes(p.role)) return 'Reports to: Managing Director (MD)';
+      if (p.role === 'team_lead') {
+        const mgrs = getManagers().map(m => m.full_name);
+        return 'Reports to: ' + (mgrs.length ? mgrs.join(', ') + ' (Managers)' : 'HR & Accounts Managers · MD');
+      }
+      if (p.role === 'employee') {
+        const b = p.branch || 'Palakkad Branch';
+        const tls = CACHE.profiles.filter(x => x.role === 'team_lead' && (x.branch || 'Palakkad Branch') === b).map(x => x.full_name);
+        return 'Reports to: ' + (tls.length ? tls.join(', ') + ' (Team Lead)' : 'Branch Team Lead') + ' → Managers';
+      }
+      return '';
+    }
 
     // =========================================================================
     // LOGIN / PUBLIC QUOTE SWITCHER
@@ -376,6 +413,37 @@
       { id: 'ai', label: 'AI Sales Co-Pilot', icon: 'sparkles' },
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
+    const HR_TABS = [
+      { id: 'dashboard', label: 'HR Dashboard', icon: 'layout-dashboard' },
+      { id: 'team', label: 'Staff & Attendance', icon: 'users' },
+      { id: 'tasks', label: 'Tasks & Duties', icon: 'check-square' },
+      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
+      { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
+      { id: 'files', label: 'Private Files', icon: 'folder-lock' },
+      { id: 'about', label: 'About & Links', icon: 'globe' }
+    ];
+    const ACC_TABS = [
+      { id: 'dashboard', label: 'Finance Dashboard', icon: 'layout-dashboard' },
+      { id: 'proofs', label: 'Payment Proofs', icon: 'wallet' },
+      { id: 'work', label: 'Work IDs & Clients', icon: 'package-check' },
+      { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
+      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
+      { id: 'settings', label: 'Bank Details', icon: 'landmark' },
+      { id: 'files', label: 'Private Files', icon: 'folder-lock' },
+      { id: 'about', label: 'About & Links', icon: 'globe' }
+    ];
+    const TL_TABS = [
+      { id: 'dashboard', label: 'Lead Dashboard', icon: 'layout-dashboard' },
+      { id: 'work', label: 'Branch Work IDs', icon: 'package-check' },
+      { id: 'tasks', label: 'Team Tasks', icon: 'check-square' },
+      { id: 'chat', label: 'Branch Chat', icon: 'message-circle' },
+      { id: 'services', label: 'Services & Rates', icon: 'indian-rupee' },
+      { id: 'queries', label: 'Branch Queries', icon: 'message-square-warning' },
+      { id: 'team', label: 'Branch Staff', icon: 'users' },
+      { id: 'files', label: 'Upload Docs', icon: 'upload-cloud' },
+      { id: 'ai', label: 'AI Sales Co-Pilot', icon: 'sparkles' },
+      { id: 'about', label: 'About & Links', icon: 'globe' }
+    ];
     const CLIENT_TABS = [
       { id: 'dashboard', label: 'My Work Tracker', icon: 'package-check' },
       { id: 'proofs', label: 'Pay & Proofs', icon: 'wallet' },
@@ -383,15 +451,22 @@
       { id: 'ai', label: 'AI Research Helper', icon: 'sparkles' },
       { id: 'about', label: 'About & Links', icon: 'globe' }
     ];
-    function getTabs() { return profile.role === 'admin' ? ADMIN_TABS : (profile.role === 'employee' ? EMP_TABS : CLIENT_TABS); }
+    function getTabs() {
+      if (profile.role === 'admin') return ADMIN_TABS;
+      if (profile.role === 'hr_manager') return HR_TABS;
+      if (profile.role === 'accounts_manager') return ACC_TABS;
+      if (profile.role === 'team_lead') return TL_TABS;
+      if (profile.role === 'employee') return EMP_TABS;
+      return CLIENT_TABS;
+    }
 
     function renderShell() {
       const tabs = getTabs();
       const cur = tabs.find(t => t.id === tab) || tabs[0];
       tab = cur.id;
       document.getElementById('page-title').textContent = cur.label;
-      document.getElementById('page-sub').textContent = profile.role === 'admin' ? 'Employer Master Control · Encrypted RLS' : (profile.designation || profile.role.toUpperCase());
-      document.getElementById('side-role').textContent = profile.role === 'admin' ? 'Employer / MD Console' : (profile.role === 'employee' ? 'Employee Workspace' : 'PhD Scholar Portal');
+      document.getElementById('page-sub').textContent = isMD() ? 'Employer Master Control · Encrypted RLS' : ((profile.designation || roleBadge(profile.role)) + (profile.role !== 'client' ? ' · ' + (isAllBranchMgr() ? 'All Branches' : (profile.branch || 'Palakkad Branch')) : ''));
+      document.getElementById('side-role').textContent = (ROLE_META[profile.role] && ROLE_META[profile.role].console) || 'Portal';
       document.getElementById('side-name').textContent = profile.full_name;
       document.getElementById('side-code').textContent = [profile.login_code || profile.email || profile.role, profile.role !== 'client' ? (profile.branch || 'Palakkad Branch') : ''].filter(Boolean).join(' · ');
       document.getElementById('side-avatar').textContent = (profile.full_name || 'IS').slice(0, 2).toUpperCase();
@@ -423,17 +498,25 @@
     // DASHBOARDS (ADMIN / EMPLOYEE / CLIENT)
     // =========================================================================
     function renderDashboard(el) {
-      if (profile.role === 'admin') {
-        const emps = CACHE.profiles.filter(p => p.role === 'employee');
+      if (isMD() || isHR() || isAcc() || isTL()) {
+        const emps = CACHE.profiles.filter(p => ['employee', 'team_lead'].includes(p.role));
         const cls = CACHE.profiles.filter(p => p.role === 'client');
         const openQ = CACHE.queries.filter(q => q.status !== 'Resolved').length;
         const pendP = CACHE.proofs.filter(p => p.status !== 'Verified').length;
         const online = CACHE.attendance.filter(a => a.work_date === todayISO() && !a.punch_out).length;
         el.innerHTML = `
-          <div class="bg-black text-white rounded-2xl p-5 mb-5 border-b-2 border-[#D4AF37]">
-            <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">Live Encrypted Command Center</div>
-            <h3 class="text-xl font-extrabold mt-0.5">Welcome, ${esc(profile.full_name)}</h3>
-            <p class="text-xs text-neutral-300 mt-1">All staff, clients, payments, and files sync privately via Supabase Row Level Security.</p>
+          <div class="bg-black text-white rounded-2xl p-5 mb-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">${esc((ROLE_META[profile.role] && ROLE_META[profile.role].console) || 'Command Center')}</div>
+              <h3 class="text-xl font-extrabold mt-0.5">Welcome, ${esc(profile.full_name)}</h3>
+              <p class="text-xs text-neutral-300 mt-1">${esc(profile.designation || roleBadge(profile.role))} · ${isAllBranchMgr() ? 'All Branches Access' : esc(profile.branch || 'Palakkad Branch')}${reportingText(profile) ? ' · ' + esc(reportingText(profile)) : ''}</p>
+            </div>
+            ${!isMD() ? (() => {
+              const op = CACHE.attendance.find(a => a.emp_id === profile.id && a.work_date === todayISO() && !a.punch_out);
+              return !op
+                ? `<button id="mgr-punch-in" class="bg-[#05944F] hover:bg-[#047A41] text-white text-xs font-bold px-4 py-2.5 rounded-xl">Punch In</button>`
+                : `<button id="mgr-punch-out" class="bg-[#E11900] hover:bg-[#B81400] text-white text-xs font-bold px-4 py-2.5 rounded-xl">Punch Out (${esc(op.punch_in)})</button>`;
+            })() : ''}
           </div>
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
             <div class="bg-white rounded-2xl border border-[#E2E2E2] p-4"><div class="text-[11px] font-bold text-[#545454]">Employees</div><div class="text-2xl font-extrabold mt-1">${emps.length}</div><div class="text-[10px] font-bold text-[#05944F] mt-1">${online} Punched In Today</div></div>
@@ -441,6 +524,20 @@
             <div class="bg-white rounded-2xl border ${openQ ? 'border-[#F5B5AC]' : 'border-[#9AD9B8]'} p-4"><div class="text-[11px] font-bold text-[#545454]">Open Queries</div><div class="text-2xl font-extrabold mt-1 ${openQ ? 'text-[#E11900]' : 'text-[#05944F]'}">${openQ}</div></div>
             <div class="bg-white rounded-2xl border ${pendP ? 'border-[#F5B5AC]' : 'border-[#9AD9B8]'} p-4"><div class="text-[11px] font-bold text-[#545454]">Pending Payments</div><div class="text-2xl font-extrabold mt-1 ${pendP ? 'text-[#E11900]' : 'text-[#05944F]'}">${pendP}</div></div>
           </div>`;
+        const mpi = document.getElementById('mgr-punch-in');
+        if (mpi) mpi.addEventListener('click', async () => {
+          const { error } = await sb.from('attendance').insert({ emp_id: profile.id, work_date: todayISO(), punch_in: nowTime(), status: 'Present' });
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast('Punched In!');
+        });
+        const mpo = document.getElementById('mgr-punch-out');
+        if (mpo) mpo.addEventListener('click', async () => {
+          const op = CACHE.attendance.find(a => a.emp_id === profile.id && a.work_date === todayISO() && !a.punch_out);
+          if (!op) return;
+          const { error } = await sb.from('attendance').update({ punch_out: nowTime() }).eq('id', op.id);
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast('Punched Out!');
+        });
         return;
       }
 
@@ -448,7 +545,7 @@
         const openPunch = CACHE.attendance.find(a => a.emp_id === profile.id && a.work_date === todayISO() && !a.punch_out);
         el.innerHTML = `
           <div class="bg-black text-white rounded-2xl p-5 mb-5 border-b-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-3">
-            <div><div class="text-[10px] font-bold uppercase text-[#D4AF37]">Employee Workspace</div><h3 class="text-xl font-extrabold">${esc(profile.full_name)}</h3><p class="text-xs text-neutral-300 mt-0.5">${esc(profile.designation)}</p></div>
+            <div><div class="text-[10px] font-bold uppercase text-[#D4AF37]">Employee Workspace · ${esc(profile.branch || 'Palakkad Branch')}</div><h3 class="text-xl font-extrabold">${esc(profile.full_name)}</h3><p class="text-xs text-neutral-300 mt-0.5">${esc(profile.designation)}${getMyTeamLeads().length ? ' · Reports to: ' + esc(getMyTeamLeads().map(x => x.full_name).join(', ')) : ''}</p></div>
             ${!openPunch
               ? `<button id="punch-in-btn" class="bg-[#05944F] hover:bg-[#047A41] text-white text-sm font-bold px-5 py-2.5 rounded-xl">Punch In</button>`
               : `<button id="punch-out-btn" class="bg-[#E11900] hover:bg-[#B81400] text-white text-sm font-bold px-5 py-2.5 rounded-xl">Punch Out (${esc(openPunch.punch_in)})</button>`}
@@ -531,8 +628,13 @@
     }
 
     function renderWork(el) {
-      const isAdm = profile.role === 'admin';
-      const emps = CACHE.profiles.filter(p => p.role === 'employee');
+      const isAdm = isMD() || isTL();
+      const myBr = profile.branch || 'Palakkad Branch';
+      const emps = CACHE.profiles.filter(p => {
+        if (isMD()) return ['team_lead', 'employee'].includes(p.role);
+        if (isTL()) return p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBr;
+        return false;
+      });
       const cls = CACHE.profiles.filter(p => p.role === 'client');
       el.innerHTML = `
         <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
@@ -633,7 +735,7 @@
     // PAYMENT PROOFS (PRIVATE STORAGE UPLOAD & MD APPROVAL)
     // =========================================================================
     function renderProofs(el) {
-      const isAdm = profile.role === 'admin';
+      const isAdm = isMD() || isAcc();
       const b = CACHE.bank || {};
       el.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
         ${!isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
@@ -693,9 +795,9 @@
     // CLIENT QUERIES & EMPLOYER ASSIGNMENT
     // =========================================================================
     function renderQueries(el) {
-      const isAdm = profile.role === 'admin';
+      const isAdm = isMD() || isTL();
       const isCl = profile.role === 'client';
-      const emps = CACHE.profiles.filter(p => p.role === 'employee');
+      const emps = CACHE.profiles.filter(p => ['employee', 'team_lead'].includes(p.role));
       el.innerHTML = `<div class="space-y-4 text-xs">
         ${isCl ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-2.5">
           <h3 class="font-extrabold text-sm">Raise a Query, Delay Alert or Complaint</h3>
@@ -738,8 +840,14 @@
     // TASKS, SERVICES, TEAM, PRIVATE FILES & BANK SETTINGS
     // =========================================================================
     function renderTasks(el) {
-      const isAdm = profile.role === 'admin';
-      const emps = CACHE.profiles.filter(p => p.role === 'employee');
+      const isAdm = isMD() || isHR() || isTL();
+      const myBr = profile.branch || 'Palakkad Branch';
+      const emps = CACHE.profiles.filter(p => {
+        if (isMD()) return ['hr_manager', 'accounts_manager', 'team_lead', 'employee'].includes(p.role);
+        if (isHR()) return ['team_lead', 'employee'].includes(p.role);
+        if (isTL()) return p.role === 'employee' && (p.branch || 'Palakkad Branch') === myBr;
+        return false;
+      });
       el.innerHTML = `<div class="space-y-3 text-xs">
         ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-4 flex flex-wrap gap-2">
           <input id="tk-title" placeholder="New Task Title" class="flex-1 min-w-[180px] border rounded-lg px-3 py-2">
@@ -1461,8 +1569,9 @@
     }
 
     function renderTeam(el) {
-      const isAdm = profile.role === 'admin';
-      const usedBranches = Array.from(new Set([...BRANCHES, ...CACHE.profiles.map(p => p.branch).filter(Boolean)]));
+      const isMasterMD = isMD();
+      const canEditBranch = isMD() || isHR();
+      const usedBranches = Array.from(new Set(['All Branches (HQ)', ...BRANCHES, ...CACHE.profiles.map(p => p.branch).filter(Boolean)]));
       const filteredProfiles = activeBranchFilter === 'ALL'
         ? CACHE.profiles
         : CACHE.profiles.filter(p => (p.branch || 'Palakkad Branch') === activeBranchFilter);
@@ -1477,29 +1586,32 @@
       });
 
       el.innerHTML = `<div class="space-y-4 text-xs">
-        ${isAdm ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
-          <h3 class="font-extrabold text-sm">Create New Employee or Client Login (Directly Inside Website)</h3>
-          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v14-live)</span>. Users sign in with just their Username (e.g., <strong>EMP01</strong>) and the password you set.</p>
+        ${isMasterMD ? `<div class="bg-white rounded-2xl border border-[#E2E2E2] p-5 space-y-3">
+          <h3 class="font-extrabold text-sm">Create New Staff, Manager, Team Lead or Client Login</h3>
+          <p class="text-[#545454]">Powered by your <strong>smart-responder</strong> Edge Function <span class="font-mono text-[10px] text-[#05944F] font-bold">(v16-live)</span>. Picking a job role auto-fills the formal job title and sets access permissions automatically.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
             <input id="nu-name" placeholder="Full Name" class="border rounded-lg px-3 py-2">
-            <input id="nu-code" placeholder="Username (e.g. EMP05)" class="border rounded-lg px-3 py-2 uppercase">
-            <select id="nu-role" class="border rounded-lg px-3 py-2 bg-white">
-              <option value="employee">Employee (Staff)</option>
-              <option value="client">Client (Scholar)</option>
-              <option value="admin">Admin / Manager</option>
+            <input id="nu-code" placeholder="Username (e.g. HR01)" class="border rounded-lg px-3 py-2 uppercase">
+            <select id="nu-role" class="border rounded-lg px-3 py-2 bg-white font-semibold">
+              <option value="employee">Employee (BDA / Staff)</option>
+              <option value="team_lead">Team Leader (Branch Lead)</option>
+              <option value="hr_manager">HR Manager (All Branches)</option>
+              <option value="accounts_manager">Accounts Manager (All Branches)</option>
+              <option value="admin">Managing Director (MD)</option>
+              <option value="client">Client (PhD Scholar)</option>
             </select>
             <select id="nu-branch" class="border rounded-lg px-3 py-2 bg-white">
-              ${usedBranches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('')}
+              ${usedBranches.map(b => `<option value="${esc(b)}" ${b === 'Palakkad Branch' ? 'selected' : ''}>${esc(b)}</option>`).join('')}
             </select>
-            <input id="nu-desig" placeholder="Designation" value="Business Development Associate" class="border rounded-lg px-3 py-2">
+            <input id="nu-desig" placeholder="Formal Job Title" value="Business Development Associate" class="border rounded-lg px-3 py-2">
             <input id="nu-pass" type="password" placeholder="Set Password (min 6)" class="border rounded-lg px-3 py-2">
           </div>
           <div class="flex flex-wrap gap-2 items-center">
             <button id="nu-create" class="bg-black hover:bg-[#222] text-white font-bold px-4 py-2.5 rounded-xl">Create User Account</button>
-            <span class="text-[10px] text-[#545454]">Quick fill:</span>
-            <button type="button" data-qf="Nithya A|EMP01|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Nithya A</button>
-            <button type="button" data-qf="Bharathy N|EMP02|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Bharathy N</button>
-            <button type="button" data-qf="Nandhakes P S|EMP03|employee|Business Development Associate" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Nandhakes P S</button>
+            <span class="text-[10px] text-[#545454]">Quick fill leaders:</span>
+            <button type="button" data-qf="Prakash L A|HR01|hr_manager|All Branches (HQ)|Head of People & Talent Operations" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Prakash L A (HR)</button>
+            <button type="button" data-qf="Riyas|ACC01|accounts_manager|All Branches (HQ)|Head of Finance & Accounts Operations" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Riyas (Accounts)</button>
+            <button type="button" data-qf="Fazil A|TL01|team_lead|Palakkad Branch|Branch Operations & Client Success Lead" class="qf-btn border border-[#CCCCCC] px-2.5 py-1 rounded-lg font-semibold">Fazil A (Team Lead)</button>
           </div>
         </div>` : ''}
 
@@ -1521,17 +1633,25 @@
                   <div>
                     <strong>${esc(p.full_name)}</strong> <span class="font-mono text-[10px] text-[#545454]">(${esc(p.login_code || '-')})</span>
                     <div class="text-[10px] text-[#545454]">${esc(p.designation || p.email || '')}</div>
-                    <div class="mt-1"><span class="inline-block bg-white border border-[#E2E2E2] text-[10px] font-bold px-2 py-0.5 rounded-full">📍 ${esc(curBranch)}</span></div>
+                    <div class="mt-1 flex flex-wrap gap-1">
+                      <span class="inline-block bg-white border border-[#E2E2E2] text-[10px] font-bold px-2 py-0.5 rounded-full">📍 ${esc(curBranch)}</span>${reportingText(p) ? `<span class="inline-block bg-white border border-[#E2E2E2] text-[10px] text-[#545454] px-2 py-0.5 rounded-full">${esc(reportingText(p))}</span>` : ''}
+                    </div>
                   </div>
-                  <span class="bg-black text-[#D4AF37] px-2.5 py-0.5 rounded-full text-[10px] font-bold h-fit">${esc(p.role)}</span>
+                  <span class="bg-black text-[#D4AF37] px-2.5 py-0.5 rounded-full text-[10px] font-bold h-fit whitespace-nowrap">${esc(roleBadge(p.role))}</span>
                 </div>
-                ${isAdm ? `<div class="flex flex-wrap gap-1.5">
+                ${isMasterMD && p.id !== profile.id ? `<div class="flex flex-wrap gap-1.5">
+                  <select id="rl-${p.id}" class="flex-1 min-w-[140px] bg-white border rounded-lg px-2 py-1 text-[11px]">
+                    ${ROLE_ORDER.map(r => `<option value="${r}" ${r === p.role ? 'selected' : ''}>${esc(ROLE_META[r].label)}</option>`).join('')}
+                  </select>
+                  <button data-rl-save="${p.id}" class="rl-save bg-black text-[#D4AF37] px-2.5 py-1 rounded-lg text-[10px] font-bold">Save Role</button>
+                </div>` : ''}
+                ${(isMasterMD || (isHR() && ['team_lead','employee'].includes(p.role))) ? `<div class="flex flex-wrap gap-1.5">
                   <select id="br-${p.id}" class="flex-1 min-w-[140px] bg-white border rounded-lg px-2 py-1 text-[11px]">
                     ${usedBranches.map(b => `<option value="${esc(b)}" ${b === curBranch ? 'selected' : ''}>${esc(b)}</option>`).join('')}
                   </select>
                   <button data-br-save="${p.id}" class="br-save bg-[#05944F] text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Save Branch</button>
                 </div>` : ''}
-                ${isAdm && p.id !== profile.id ? `<div class="flex gap-1.5">
+                ${isMasterMD && p.id !== profile.id ? `<div class="flex gap-1.5">
                   <input id="rp-${p.id}" type="password" placeholder="New password (min 6)" class="flex-1 bg-white border rounded-lg px-2.5 py-1 text-[11px]">
                   <button data-rp="${p.id}" class="rp-btn bg-black text-white px-2.5 py-1 rounded-lg text-[10px] font-bold">Reset Password</button>
                 </div>` : ''}
@@ -1550,21 +1670,44 @@
         renderTeam(el);
       }));
 
-      if (!isAdm) return;
+      if (canEditBranch) {
+        el.querySelectorAll('.br-save').forEach(b => b.addEventListener('click', async () => {
+          const uid = b.dataset.brSave;
+          const newBranch = document.getElementById('br-' + uid).value;
+          const { error } = await sb.from('profiles').update({ branch: newBranch }).eq('id', uid);
+          if (error) return toast(error.message, true);
+          await loadRoleData(); renderShell(); toast(`Branch updated to ${newBranch}!`);
+        }));
+      }
 
-      el.querySelectorAll('.br-save').forEach(b => b.addEventListener('click', async () => {
-        const uid = b.dataset.brSave;
-        const newBranch = document.getElementById('br-' + uid).value;
-        const { error } = await sb.from('profiles').update({ branch: newBranch }).eq('id', uid);
+      if (!isMasterMD) return;
+
+      el.querySelectorAll('.rl-save').forEach(b => b.addEventListener('click', async () => {
+        const uid = b.dataset.rlSave;
+        const newRole = document.getElementById('rl-' + uid).value;
+        const defaultDesig = (ROLE_META[newRole] && ROLE_META[newRole].desig) || '';
+        const { error } = await sb.from('profiles').update({ role: newRole, designation: defaultDesig }).eq('id', uid);
         if (error) return toast(error.message, true);
-        await loadRoleData(); renderShell(); toast(`Branch updated to ${newBranch}!`);
+        await loadRoleData(); renderShell(); toast(`Role updated to ${ROLE_META[newRole].label}!`);
       }));
 
+      const roleSel = document.getElementById('nu-role');
+      roleSel.addEventListener('change', () => {
+        const r = roleSel.value;
+        if (ROLE_META[r]) document.getElementById('nu-desig').value = ROLE_META[r].desig;
+        if (r === 'hr_manager' || r === 'accounts_manager' || r === 'admin') {
+          document.getElementById('nu-branch').value = 'All Branches (HQ)';
+        } else if (document.getElementById('nu-branch').value === 'All Branches (HQ)') {
+          document.getElementById('nu-branch').value = 'Palakkad Branch';
+        }
+      });
+
       el.querySelectorAll('.qf-btn').forEach(b => b.addEventListener('click', () => {
-        const [n, c, r, d] = b.dataset.qf.split('|');
+        const [n, c, r, br, d] = b.dataset.qf.split('|');
         document.getElementById('nu-name').value = n;
         document.getElementById('nu-code').value = c;
         document.getElementById('nu-role').value = r;
+        document.getElementById('nu-branch').value = br;
         document.getElementById('nu-desig').value = d;
         document.getElementById('nu-pass').focus();
       }));
@@ -1600,8 +1743,8 @@
         if (!full_name || !username || password.length < 6) return toast('Enter name, username & password (6+ chars).', true);
         try {
           await callAdminUsers({ action: 'create', full_name, username, role, designation, password });
-          await sb.from('profiles').update({ branch }).eq('login_code', username.toUpperCase());
-          await loadRoleData(); renderShell(); toast(`Created ${username.toUpperCase()} (${full_name}) in ${branch}!`);
+          await sb.from('profiles').update({ branch, role, designation }).eq('login_code', username.toUpperCase());
+          await loadRoleData(); renderShell(); toast(`Created ${username.toUpperCase()} (${full_name}) as ${ROLE_META[role].short}!`);
         } catch (err) {
           toast(err.message, true);
         }
@@ -1737,7 +1880,7 @@
 
     function getChatBranches() {
       const myBranch = profile.branch || 'Palakkad Branch';
-      if (profile.role === 'admin') return ['All Branches (HQ)', ...BRANCHES];
+      if (isAllBranchMgr()) return ['All Branches (HQ)', ...BRANCHES];
       return [myBranch, 'All Branches (HQ)'];
     }
 
@@ -1779,7 +1922,8 @@
     }
 
     async function renderBranchChat(el) {
-      const isAdm = profile.role === 'admin';
+      const isAdm = isAllBranchMgr();
+      const canPin = isAllBranchMgr() || isTL();
       const allowed = getChatBranches();
       if (!chatState.branch || !allowed.includes(chatState.branch)) {
         chatState.branch = allowed[0];
@@ -1921,7 +2065,7 @@
             <div class="max-w-[86%] sm:max-w-[74%] ${isMe ? 'wa-bubble-me' : 'wa-bubble-other'} px-3 py-2 space-y-1">
               ${!isMe ? `<div class="flex items-center gap-1.5">
                 <span class="font-extrabold text-[11px]" style="color:${senderColor(m.sender_id, m.sender_role)}">${esc(m.sender_name)}</span>
-                ${m.sender_role === 'admin' ? '<span class="bg-black text-[#D4AF37] text-[9px] font-bold px-1.5 py-0.2 rounded-full">MD</span>' : (m.sender_code ? `<span class="text-[9px] font-mono text-[#777]">${esc(m.sender_code)}</span>` : '')}
+                ${['admin','hr_manager','accounts_manager','team_lead'].includes(m.sender_role) ? `<span class="bg-black text-[#D4AF37] text-[9px] font-bold px-1.5 py-0.2 rounded-full">${esc(roleBadge(m.sender_role))}</span>` : (m.sender_code ? `<span class="text-[9px] font-mono text-[#777]">${esc(m.sender_code)}</span>` : '')}
               </div>` : ''}
 
               ${m.reply_preview ? `<div class="bg-black/5 border-l-4 border-[#075E54] rounded px-2 py-1 text-[10px] text-[#444] truncate">${esc(m.reply_preview)}</div>` : ''}
@@ -1950,7 +2094,7 @@
               <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-black/5 text-[10px] text-[#667781]">
                 ${canPost ? `<button type="button" data-rep-id="${m.id}" class="wa-rep hover:text-black font-semibold">↩ Reply</button>` : ''}
                 ${['👍','❤️','🔥','✅'].map(em => `<button type="button" data-rx-id="${m.id}" data-rx-em="${em}" class="wa-rx hover:scale-125 transition">${em}</button>`).join('')}
-                ${isAdm ? `<button type="button" data-pin-id="${m.id}" class="wa-pin hover:text-black font-semibold">${m.is_pinned ? 'Unpin' : 'Pin'}</button>` : ''}
+                ${canPin ? `<button type="button" data-pin-id="${m.id}" class="wa-pin hover:text-black font-semibold">${m.is_pinned ? 'Unpin' : 'Pin'}</button>` : ''}
                 ${canDel ? `<button type="button" data-del-id="${m.id}" class="wa-del ml-auto font-bold ${delArmed ? 'text-[#E11900]' : 'hover:text-[#E11900]'}">${delArmed ? 'Confirm Delete?' : 'Delete'}</button>` : ''}
               </div>
             </div>
